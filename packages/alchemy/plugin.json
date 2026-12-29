@@ -1,0 +1,9 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "pete.alchemy",
+	"version": "0.1.0",
+	"title": "Alchemy",
+	"description": "Lets agents provision infrastructure with Alchemy, using master keys kept in one isolated Infisical project.",
+	"requires": ["pi.secrets"],
+	"icon": "build"
+}
