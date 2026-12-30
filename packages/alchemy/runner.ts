@@ -83,7 +83,7 @@ export async function resolveTarget(
 	} catch {
 		throw invalid("args", `alchemy: stack file '${cfg}' does not exist in '${resolvedFolder}'`);
 	}
-	return { folder: resolvedFolder, config: cfg, entrypoint, lockKey: `${resolvedFolder}\0${cfg}` };
+	return { folder: resolvedFolder, config: cfg, entrypoint, lockKey: JSON.stringify([resolvedFolder, cfg]) };
 }
 
 /** Finds the folder's own `node_modules/.bin/alchemy` executable (walking up parent dirs for monorepos). */
@@ -292,7 +292,7 @@ export async function executeAlchemyRun(args: {
 	const target = await resolveTarget(args.folder, args.config);
 	const alchemyBin = await findAlchemyBin(target.folder);
 	const stackHint = await detectStackName(target.entrypoint);
-	const lockKey = `${target.lockKey}\0${args.stage}`;
+	const lockKey = JSON.stringify([target.folder, target.config, args.stage]);
 	const runDir = await mkdtemp(RUN_DIR_PREFIX);
 
 	let acquired = await args.store.acquireRun(
@@ -476,7 +476,15 @@ export async function readStackSecretOutput(args: {
 			XDG_CONFIG_HOME: join(tempHome, ".config"),
 			XDG_CACHE_HOME: join(tempHome, ".cache"),
 		};
-		const cliArgs = ["state", "read", `${args.stack}/${args.stage}/output`, "--reveal"];
+		const cliArgs = [
+			"state",
+			"read",
+			`${args.stack}/${args.stage}/output`,
+			"--reveal",
+			"--no-input",
+			"--log-level",
+			"none",
+		];
 		if (target.config !== DEFAULT_CONFIG) cliArgs.push("--config", target.config);
 
 		const { exitCode, stdout, stderr } = await new Promise<{
@@ -508,10 +516,8 @@ export async function readStackSecretOutput(args: {
 			throw invalid("args", `alchemy: could not read outputs for ${args.stack} (${args.stage}): ${cleanErr}`);
 		}
 
-		let parsed: unknown;
-		try {
-			parsed = JSON.parse(stdout.trim());
-		} catch {
+		const parsed = extractJsonPayload(stdout);
+		if (parsed === undefined) {
 			throw invalid("args", `alchemy: outputs for ${args.stack} (${args.stage}) were not valid JSON`);
 		}
 
@@ -523,6 +529,28 @@ export async function readStackSecretOutput(args: {
 		throw invalid("args", `alchemy: output '${args.output}' in ${args.stack} (${args.stage}) is not a string`);
 	} finally {
 		await rm(tempHome, { recursive: true, force: true }).catch(() => {});
+	}
+}
+
+/** Parses JSON from `alchemy state read` stdout, skipping any leading non-JSON log lines if present. */
+function extractJsonPayload(text: string): unknown {
+	const trimmed = text.trim();
+	if (trimmed.length === 0) return undefined;
+	try {
+		return JSON.parse(trimmed);
+	} catch {
+		const lines = trimmed.split(/\r?\n/);
+		for (let i = 0; i < lines.length; i++) {
+			const line = lines[i]!.trim();
+			if (line.startsWith("{") || line.startsWith("[")) {
+				try {
+					return JSON.parse(lines.slice(i).join("\n"));
+				} catch {
+					// Continue scanning.
+				}
+			}
+		}
+		return undefined;
 	}
 }
 

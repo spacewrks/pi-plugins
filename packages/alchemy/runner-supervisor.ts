@@ -244,6 +244,20 @@ function capLog(text) {
 	return "... (" + omitted + " characters omitted) ...\\n" + text.slice(text.length - LOG_MAX_CHARS);
 }
 
+function extractJsonPayload(text) {
+	const trimmed = text.trim();
+	if (trimmed.length === 0) return undefined;
+	try { return JSON.parse(trimmed); } catch {}
+	const lines = trimmed.split(/\\r?\\n/);
+	for (let i = 0; i < lines.length; i++) {
+		const line = lines[i].trim();
+		if (line.startsWith("{") || line.startsWith("[")) {
+			try { return JSON.parse(lines.slice(i).join("\\n")); } catch {}
+		}
+	}
+	return undefined;
+}
+
 async function main() {
 	const raw = await readStdin();
 	const payload = JSON.parse(raw);
@@ -286,16 +300,16 @@ async function main() {
 		}
 
 		if (succeeded && payload.command === "deploy" && stack !== "") {
-			const stateArgs = ["state", "read", stack + "/" + payload.stage + "/output"];
+			const stateArgs = ["state", "read", stack + "/" + payload.stage + "/output", "--no-input", "--log-level", "none"];
 			if (payload.config !== "alchemy.run.ts") stateArgs.push("--config", payload.config);
 			const stateRead = await execRedacted(payload.alchemyBin, stateArgs, payload.folder, env, payload.secretValues);
 			if (stateRead.exitCode === 0 && stateRead.stdout.trim().length > 0) {
-				try {
-					const parsed = JSON.parse(stateRead.stdout.trim());
+				const parsed = extractJsonPayload(stateRead.stdout);
+				if (parsed !== undefined) {
 					const sanitized = sanitizePublicOutputs(parsed);
 					outputs = redactText(JSON.stringify(sanitized.clean), needles);
 					secretOutputs = sanitized.secretPaths.sort();
-				} catch {}
+				}
 			}
 		}
 
