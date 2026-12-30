@@ -126,7 +126,7 @@ const SERVICES_DESCRIPTION = [
 	"}));",
 	"```",
 	"",
-	'alchemy.run.ts, with its own state store (`Cloudflare.state({ workerName: "pi-alchemy-state" })`):',
+	'alchemy.run.ts — always reuse Pi\'s shared state store (`Cloudflare.state({ workerName: "pi-alchemy-state" })`):',
 	"```ts",
 	'import * as Alchemy from "alchemy";',
 	'import * as Boat from "@alchemy.run/boat";',
