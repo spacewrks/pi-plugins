@@ -1,0 +1,360 @@
+/* The plugin's looks, on Elanor's tokens only. */
+
+/* Pi Roam's dock (its transcript plugin's `dock.module.css`), with our row at its top: right above the composer. */
+.dock {
+	--dock-room: var(--semantic-dimension-space-padding-x-large);
+
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-small);
+	padding-block-end: max(
+		calc(var(--dock-room) - var(--semantic-dimension-space-padding-small)),
+		var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px))
+	);
+}
+
+@container (inline-size <= 42rem) {
+	@media (pointer: coarse) {
+		.dock {
+			--dock-room: var(--semantic-dimension-space-padding-xx-large);
+		}
+	}
+}
+
+@media (pointer: coarse) and (not (any-pointer: fine)) {
+	.dock:has([data-composer][data-keyboard-up] [data-composer-field]:focus-within) {
+		padding-block-end: 0;
+	}
+}
+
+.dockRow:empty {
+	display: none;
+}
+
+/* The chip starts where the composer's field starts, as the subagents' summary does. */
+.bar {
+	display: flex;
+	min-inline-size: 0;
+	margin-inline: calc(-1 * var(--transcript-composer-hang-inset, 0px));
+}
+
+.bar .chip {
+	max-inline-size: 100%;
+	border-radius: var(--semantic-dimension-radius-small);
+	font: var(--semantic-typography-ui-secondary);
+}
+
+.chipTitle {
+	color: var(--semantic-color-text-primary);
+}
+
+.count {
+	color: var(--semantic-color-text-secondary);
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+
+.count::before {
+	content: "·" / "";
+	padding-inline: var(--semantic-dimension-space-gap-x-small);
+}
+
+.list {
+	inline-size: max(16rem, var(--anchor-width));
+	max-inline-size: var(--available-width);
+	max-block-size: min(var(--available-height), 28rem);
+	overflow: auto;
+	font: var(--semantic-typography-ui-secondary);
+}
+
+.listTitle {
+	padding-inline: var(--semantic-dimension-space-padding-small);
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-label);
+}
+
+.jobs,
+.steps {
+	display: flex;
+	flex-direction: column;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+/* A job's row, in the list and in the transcript: its mark, its words over what it is at, its time. */
+.row {
+	display: flex;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-small);
+	padding-inline-end: var(--semantic-dimension-space-padding-small);
+	border-radius: var(--semantic-dimension-radius-small);
+}
+
+.rowOpen,
+.entry {
+	display: flex;
+	flex: 1;
+	align-items: flex-start;
+	gap: var(--semantic-dimension-space-gap-small);
+	box-sizing: border-box;
+	min-inline-size: 0;
+	margin: 0;
+	padding: var(--semantic-dimension-space-padding-small);
+	border: 0;
+	border-radius: var(--semantic-dimension-radius-small);
+	background: none;
+	color: inherit;
+	font: var(--semantic-typography-ui-secondary);
+	text-align: start;
+}
+
+.entry {
+	--reach: min(var(--semantic-dimension-space-padding-large), var(--transcript-column-padding, 0px));
+
+	inline-size: calc(100% + 2 * var(--reach));
+	margin-inline: calc(-1 * var(--reach));
+	padding-inline: var(--reach);
+}
+
+button.rowOpen,
+button.entry,
+.ended,
+.mode {
+	cursor: pointer;
+	transition: background-color var(--semantic-transition-feedback);
+}
+
+@media (hover: hover) {
+	.row:hover,
+	button.entry:hover,
+	.mode:hover {
+		background: var(--semantic-color-background-fill-ghost-neutral-hover);
+	}
+}
+
+button.entry:active,
+.mode[data-popup-open] {
+	background: var(--semantic-color-background-fill-ghost-neutral-active);
+}
+
+.rowOpen:focus-visible,
+.entry:focus-visible,
+.ended:focus-visible,
+.mode:focus-visible {
+	outline: var(--semantic-dimension-border-width-focus-halo) solid var(--semantic-color-focus-halo);
+	outline-offset: 0;
+}
+
+.mark {
+	display: grid;
+	flex: none;
+	place-items: center;
+	inline-size: var(--semantic-dimension-size-x-small);
+	block-size: 1lh;
+	color: var(--semantic-color-icon-secondary);
+}
+
+.mark svg,
+.now svg,
+.chevron,
+.mode svg {
+	flex: none;
+	inline-size: var(--semantic-dimension-size-x-small);
+	block-size: var(--semantic-dimension-size-x-small);
+}
+
+.mark[data-status="finished"],
+.mark[data-status="done"] {
+	color: var(--semantic-color-icon-positive);
+}
+
+.mark[data-status="failed"],
+.status[data-status="failed"] {
+	color: var(--semantic-color-text-negative);
+}
+
+.words {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	min-inline-size: 0;
+}
+
+.top {
+	display: flex;
+	align-items: baseline;
+	gap: var(--semantic-dimension-space-gap-small);
+	min-inline-size: 0;
+}
+
+.what,
+.nowText,
+.stepLabel {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.what,
+.title {
+	color: var(--semantic-color-text-primary);
+	font-weight: var(--semantic-font-weight-ui-selected);
+}
+
+.status,
+.now,
+.time,
+.empty,
+.heading {
+	color: var(--semantic-color-text-secondary);
+}
+
+.status {
+	flex: none;
+}
+
+.now {
+	display: flex;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-x-small);
+	min-inline-size: 0;
+	font: var(--semantic-typography-ui-tertiary);
+}
+
+.nowStep {
+	flex: none;
+}
+
+.nowStep::before {
+	content: "· " / "";
+}
+
+.time {
+	flex: none;
+	font-variant-numeric: tabular-nums;
+}
+
+.chevron {
+	block-size: 1lh;
+	color: var(--semantic-color-icon-secondary);
+}
+
+.ended {
+	margin: 0;
+	padding: 0;
+	border: 0;
+	border-radius: var(--semantic-dimension-radius-small);
+	background: none;
+	color: inherit;
+	font: inherit;
+	text-align: start;
+}
+
+.panel {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-large);
+	min-block-size: 0;
+	padding: var(--semantic-dimension-space-padding-x-large);
+	overflow: auto;
+	font: var(--semantic-typography-ui-secondary);
+}
+
+.head {
+	display: flex;
+	align-items: flex-start;
+	gap: var(--semantic-dimension-space-gap-small);
+}
+
+.title,
+.heading,
+.empty {
+	margin: 0;
+	font: var(--semantic-typography-ui-secondary);
+}
+
+.title {
+	font-weight: var(--semantic-font-weight-ui-selected);
+	overflow-wrap: anywhere;
+}
+
+.empty {
+	padding: var(--semantic-dimension-space-padding-small) 0;
+}
+
+.steps {
+	gap: var(--semantic-dimension-space-gap-x-small);
+}
+
+.step {
+	display: flex;
+	align-items: flex-start;
+	gap: var(--semantic-dimension-space-gap-small);
+	padding-block: var(--semantic-dimension-space-padding-x-small);
+}
+
+.stepLabel {
+	flex: 1;
+	min-inline-size: 0;
+}
+
+.panel summary {
+	border-radius: var(--semantic-dimension-radius-small);
+	cursor: pointer;
+}
+
+.panel summary.step {
+	list-style: none;
+}
+
+.panel summary.step::-webkit-details-marker {
+	display: none;
+}
+
+.code {
+	max-block-size: 24rem;
+	margin: var(--semantic-dimension-space-gap-x-small) 0 0;
+	padding: var(--semantic-dimension-space-padding-medium);
+	overflow: auto;
+	border-radius: var(--semantic-dimension-radius-small);
+	background: var(--semantic-color-background-fill-ghost-neutral-hover);
+	color: var(--semantic-color-text-primary);
+	font: var(--semantic-typography-code-secondary);
+	overflow-wrap: anywhere;
+	tab-size: 2;
+	white-space: pre-wrap;
+}
+
+/* The mode, beside Send: a quiet word, as the model below the field. */
+.mode {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-xx-small, 2px);
+	align-self: center;
+	margin: 0;
+	padding: var(--semantic-dimension-space-control-padding-block-small)
+		var(--semantic-dimension-space-control-padding-inline-small);
+	border: 0;
+	border-radius: var(--semantic-dimension-radius-small);
+	background: none;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-tertiary);
+}
+
+.modes {
+	font: var(--semantic-typography-ui-secondary);
+}
+
+.modeWords {
+	display: flex;
+	flex-direction: column;
+}
+
+.modeHint {
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-tertiary);
+}
