@@ -204,14 +204,41 @@ export default defineFacet((host, facetSelf) => {
 				checkProtection: async ({ folder, stage, config, operation }, ctx) => {
 					const target = await resolveTarget(folder, config);
 					const stackHint = await detectStackName(target.entrypoint);
-					const existing = await store.findStack(
+					let existing = await store.findStack(
 						{ connection: thing, folder: target.folder, config: target.config, stack: stackHint, stage },
 						ctx,
 					);
+					// Dynamic stack name with no target match: if any stack on this stage is protected, plan first to learn
+					// the real stack name so a renamed/copied folder cannot bypass protection.
+					let prePlanned: Awaited<ReturnType<typeof executeAlchemyRun>> | undefined;
+					if (
+						existing === null &&
+						stackHint === "" &&
+						(await store.hasProtectedOnStage({ connection: thing, stage }, ctx))
+					) {
+						const bundle = await bundleForRun(ctx);
+						prePlanned = await executeAlchemyRun({
+							store,
+							connection: thing,
+							command: "plan",
+							folder: target.folder,
+							config: target.config,
+							stage,
+							who: whoOf(ctx.principal),
+							keys: bundle,
+							ctx,
+						});
+						if (prePlanned.status !== "succeeded") {
+							throw invalid("args", `alchemy: protection check plan failed: ${prePlanned.error}`);
+						}
+						if (prePlanned.stack !== "") {
+							existing = await store.getStack({ connection: thing, stack: prePlanned.stack, stage }, ctx);
+						}
+					}
 					if (existing === null || !existing.protected) {
 						return {
 							protected: false,
-							stack: existing?.stack ?? stackHint,
+							stack: existing?.stack ?? prePlanned?.stack ?? stackHint,
 							stage,
 							resources: existing?.resources ?? [],
 							destructive: [],
@@ -231,18 +258,22 @@ export default defineFacet((host, facetSelf) => {
 						};
 					}
 					// For deploy on a protected stack, run a non-mutating plan to see if any resource would be deleted or replaced.
-					const bundle = await bundleForRun(ctx);
-					const planned = await executeAlchemyRun({
-						store,
-						connection: thing,
-						command: "plan",
-						folder: target.folder,
-						config: target.config,
-						stage,
-						who: whoOf(ctx.principal),
-						keys: bundle,
-						ctx,
-					});
+					const planned =
+						prePlanned ??
+						(await executeAlchemyRun({
+							store,
+							connection: thing,
+							command: "plan",
+							folder: target.folder,
+							config: target.config,
+							stage,
+							who: whoOf(ctx.principal),
+							keys: await bundleForRun(ctx),
+							ctx,
+						}));
+					if (planned.status !== "succeeded") {
+						throw invalid("args", `alchemy: protection check plan failed: ${planned.error}`);
+					}
 					const destructive = planned.changes.filter(isDestructiveChange);
 					return {
 						protected: true,
@@ -269,29 +300,44 @@ export default defineFacet((host, facetSelf) => {
 				deploy: async ({ folder, stage, config, approval }, ctx) => {
 					const target = await resolveTarget(folder, config);
 					const stackHint = await detectStackName(target.entrypoint);
-					const existing = await store.findStack(
+					let existing = await store.findStack(
 						{ connection: thing, folder: target.folder, config: target.config, stack: stackHint, stage },
 						ctx,
 					);
 					const bundle = await bundleForRun(ctx);
 
 					// Server-side defense-in-depth for protected stacks: whoever is not the person deciding (a session's
-					// agents, other server code) needs a settled approval for a deletion or replacement.
-					if (existing?.protected === true && approvalNeeded(ctx)) {
-						const planned = await executeAlchemyRun({
-							store,
-							connection: thing,
-							command: "plan",
-							folder: target.folder,
-							config: target.config,
-							stage,
-							who: whoOf(ctx.principal),
-							keys: bundle,
-							ctx,
-						});
-						const destructive = planned.changes.filter(isDestructiveChange);
-						if (destructive.length > 0) {
-							await assertApproved(approval, existing.stack, stage, ctx);
+					// agents, other server code) needs a settled single-use approval for a deletion or replacement.
+					if (approvalNeeded(ctx)) {
+						const needsPlanCheck =
+							existing?.protected === true ||
+							(existing === null &&
+								stackHint === "" &&
+								(await store.hasProtectedOnStage({ connection: thing, stage }, ctx)));
+						if (needsPlanCheck) {
+							const planned = await executeAlchemyRun({
+								store,
+								connection: thing,
+								command: "plan",
+								folder: target.folder,
+								config: target.config,
+								stage,
+								who: whoOf(ctx.principal),
+								keys: bundle,
+								ctx,
+							});
+							if (planned.status !== "succeeded") {
+								throw invalid("args", `alchemy: protected stack plan failed before deploy: ${planned.error}`);
+							}
+							if (existing === null && planned.stack !== "") {
+								existing = await store.getStack({ connection: thing, stack: planned.stack, stage }, ctx);
+							}
+							if (existing?.protected === true) {
+								const destructive = planned.changes.filter(isDestructiveChange);
+								if (destructive.length > 0) {
+									await assertApproved(store, thing, approval, "deploy", existing.stack, stage, ctx);
+								}
+							}
 						}
 					}
 
@@ -310,18 +356,43 @@ export default defineFacet((host, facetSelf) => {
 				destroy: async ({ folder, stage, config, approval }, ctx) => {
 					const target = await resolveTarget(folder, config);
 					const stackHint = await detectStackName(target.entrypoint);
-					const existing = await store.findStack(
+					let existing = await store.findStack(
 						{ connection: thing, folder: target.folder, config: target.config, stack: stackHint, stage },
 						ctx,
 					);
+					const bundle = await bundleForRun(ctx);
 
 					// Server-side defense-in-depth: an agent (or other server code) destroying a protected stack needs a
-					// person's settled approval.
-					if (existing?.protected === true && approvalNeeded(ctx)) {
-						await assertApproved(approval, existing.stack, stage, ctx);
+					// person's settled single-use approval.
+					if (approvalNeeded(ctx)) {
+						if (
+							existing === null &&
+							stackHint === "" &&
+							(await store.hasProtectedOnStage({ connection: thing, stage }, ctx))
+						) {
+							const planned = await executeAlchemyRun({
+								store,
+								connection: thing,
+								command: "plan",
+								folder: target.folder,
+								config: target.config,
+								stage,
+								who: whoOf(ctx.principal),
+								keys: bundle,
+								ctx,
+							});
+							if (planned.status !== "succeeded") {
+								throw invalid("args", `alchemy: protected stack check failed before destroy: ${planned.error}`);
+							}
+							if (planned.stack !== "") {
+								existing = await store.getStack({ connection: thing, stack: planned.stack, stage }, ctx);
+							}
+						}
+						if (existing?.protected === true) {
+							await assertApproved(store, thing, approval, "destroy", existing.stack, stage, ctx);
+						}
 					}
 
-					const bundle = await bundleForRun(ctx);
 					return executeAlchemyRun({
 						store,
 						connection: thing,
@@ -424,13 +495,19 @@ export function isDestructiveChange(change: PlannedChange): boolean {
 	return change.action === "delete" || change.action === "replace" || change.action === "orphaned";
 }
 
+/** Maximum age of a settled approval that may authorize a destructive run (10 minutes). */
+const APPROVAL_MAX_AGE_MS = 10 * 60_000;
+
 /**
- * Verifies that `approval` names a request a person settled with `{ allow: true }`. Anything else refuses: no id, an id
- * this Pi does not know (a stale or made-up one), one still open, a decline, or an answer that is not an allow. The
- * refusal never repeats what the request was answered with.
+ * Verifies that `approval` names a fresh request a person settled with `{ allow: true }`, and consumes it atomically in
+ * `AlchemyStore` so the same approval can never be replayed on another run. Anything else refuses without repeating what
+ * the request was answered with.
  */
 async function assertApproved(
+	store: Reference<typeof AlchemyStore>,
+	connection: ConnectionId,
 	approval: RequestId | undefined,
+	operation: "deploy" | "destroy",
 	stack: string,
 	stage: string,
 	ctx: Ctx<PiRoamPrincipal>,
@@ -443,15 +520,20 @@ async function assertApproved(
 	// A request that is gone (or that this Pi cannot answer for) approves nothing; asking must not fail differently.
 	const ref = await ctx.get(RequestOutcomeOf, { request: approval }).catch(() => undefined);
 	if (ref === undefined) throw refusal();
+	let settledAt: number | undefined;
 	try {
 		const outcome = ref.outcome.value;
-		if (outcome.kind === "resolved" && isAllowResult(outcome.result)) return;
+		if (outcome.kind === "resolved" && isAllowResult(outcome.result)) {
+			settledAt = outcome.at;
+		}
 	} catch {
 		// The outcome could not be read: treat it as no approval at all.
 	} finally {
 		ref.release();
 	}
-	throw refusal();
+	if (settledAt === undefined || Date.now() - settledAt > APPROVAL_MAX_AGE_MS) throw refusal();
+	const consumed = await store.consumeApproval({ connection, request: approval, operation, stack, stage }, ctx);
+	if (!consumed) throw refusal();
 }
 
 function isAllowResult(result: JsonValue | undefined): boolean {

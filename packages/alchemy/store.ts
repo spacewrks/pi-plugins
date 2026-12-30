@@ -84,6 +84,20 @@ const Stacks = alchemyPlugin.table("stacks", {
 	key: ["connection", "stack", "stage"],
 });
 
+/** Consumed protected-stack approval request ids so an approval can never be replayed. */
+const Approvals = alchemyPlugin.table("approvals", {
+	version: 1,
+	columns: {
+		connection: ConnectionId,
+		request: str(),
+		operation: str(),
+		stack: str(),
+		stage: str(),
+		consumedAt: EpochMs,
+	},
+	key: ["connection", "request"],
+});
+
 /** Active run record returned for recovery and lock checks. */
 export const RunningRow = obj({
 	connection: ConnectionId,
@@ -187,6 +201,13 @@ export const AlchemyStore = alchemyPlugin.local("store", {
 		),
 		/** Removes a stack row after a successful destroy. */
 		deleteStack: method(obj({ connection: ConnectionId, stack: str(), stage: str() })),
+		/** Whether any deployed stack on `stage` is marked protected (for fail-closed dynamic-name checks). */
+		hasProtectedOnStage: method(obj({ connection: ConnectionId, stage: str() }), bool()),
+		/** Atomically consumes an approval request id; answers `false` if it was already used. */
+		consumeApproval: method(
+			obj({ connection: ConnectionId, request: str(), operation: str(), stack: str(), stage: str() }),
+			bool(),
+		),
 		/** Sets or clears a stack's `protected` mark; answers the committed value. */
 		setProtected: method(obj({ connection: ConnectionId, stack: str(), stage: str(), protected: bool() }), bool()),
 	},
@@ -196,6 +217,7 @@ export function serveStore(host: FacetHost<PiRoamPrincipal>): void {
 	host.serve(AlchemyStore, (_params, self) => {
 		const runs = self.table(Runs);
 		const stacks = self.table(Stacks);
+		const approvals = self.table(Approvals);
 
 		return {
 			stacks: self.queries(
@@ -319,7 +341,7 @@ export function serveStore(host: FacetHost<PiRoamPrincipal>): void {
 						runs,
 						query(Runs).where((r) => and(eq(r.connection, connection), eq(r.status, "running"))),
 					)) {
-						if (r.lockKey === lockKey) {
+						if (r.lockKey === lockKey || (stack !== "" && r.stack === stack && r.stage === stage)) {
 							conflict = toRunningRow(r);
 							break;
 						}
@@ -388,19 +410,50 @@ export function serveStore(host: FacetHost<PiRoamPrincipal>): void {
 				}, ctx),
 			findStack: ({ connection, folder, config, stack, stage }, ctx) =>
 				self.tx(async (tx) => {
-					if (stack !== "") {
-						const direct = await tx.get(stacks, { connection, stack, stage });
-						if (direct !== undefined) return toStackSummary(direct);
-					}
+					let byTarget: ReturnType<typeof toStackSummary> | null = null;
 					for await (const r of tx.rows(
 						stacks,
 						query(Stacks).where((r) => eq(r.connection, connection)),
 					)) {
 						if (r.folder === folder && r.config === config && r.stage === stage) {
-							return toStackSummary(r);
+							byTarget = toStackSummary(r);
+							break;
 						}
 					}
-					return null;
+					const named =
+						stack !== ""
+							? await tx
+									.get(stacks, { connection, stack, stage })
+									.then((r) => (r === undefined ? null : toStackSummary(r)))
+							: null;
+					// Never let a decoy stack name hide a protected stack at this target (or vice versa).
+					if (byTarget?.protected === true) return byTarget;
+					if (named?.protected === true) return named;
+					return byTarget ?? named;
+				}, ctx),
+			hasProtectedOnStage: ({ connection, stage }, ctx) =>
+				self.tx(async (tx) => {
+					for await (const r of tx.rows(
+						stacks,
+						query(Stacks).where((r) => eq(r.connection, connection)),
+					)) {
+						if (r.stage === stage && r.protected) return true;
+					}
+					return false;
+				}, ctx),
+			consumeApproval: ({ connection, request, operation, stack, stage }, ctx) =>
+				self.tx(async (tx) => {
+					const existing = await tx.get(approvals, { connection, request });
+					if (existing !== undefined) return false;
+					tx.put(approvals, {
+						connection,
+						request,
+						operation,
+						stack,
+						stage,
+						consumedAt: epochNow(),
+					});
+					return true;
 				}, ctx),
 			upsertStack: (
 				{ connection, stack, stage, folder, config, outputs, secretOutputs, resources, lastRunId },

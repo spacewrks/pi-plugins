@@ -19,40 +19,53 @@ const LOG_MAX_CHARS = 200_000;
 const LOG_FILE_MAX_CHARS = 400_000;
 const VALID_ACTIONS = new Set(["create", "update", "adopted", "replace", "delete", "orphaned", "noop"]);
 
+function escapeRegExp(text) {
+	return text.replace(/[.*+?^{}()|[\\]\\\\$]/g, "\\\\$&");
+}
+
 function buildNeedles(values) {
 	const set = new Set();
 	for (const raw of values) {
 		if (typeof raw !== "string" || raw.length === 0 || raw.trim().length === 0) continue;
 		set.add(raw);
 		const urlEncoded = encodeURIComponent(raw);
-		if (urlEncoded !== raw) set.add(urlEncoded);
+		if (urlEncoded !== raw) {
+			set.add(urlEncoded);
+			const lowerHex = urlEncoded.replace(/%[0-9A-F]{2}/g, (m) => m.toLowerCase());
+			if (lowerHex !== urlEncoded) set.add(lowerHex);
+		}
+		const formEncoded = new URLSearchParams([["v", raw]]).toString().slice(2);
+		if (formEncoded !== raw) set.add(formEncoded);
 		const jsonEscaped = JSON.stringify(raw).slice(1, -1);
 		if (jsonEscaped !== raw) set.add(jsonEscaped);
 	}
 	return [...set].sort((a, b) => b.length - a.length);
 }
 
+function compilePattern(needles) {
+	if (needles.length === 0) return undefined;
+	return new RegExp(needles.map(escapeRegExp).join("|"), "g");
+}
+
 function redactText(text, needles) {
 	if (text.length === 0 || needles.length === 0) return text;
-	let out = text;
-	for (const needle of needles) {
-		if (out.includes(needle)) out = out.replaceAll(needle, PLACEHOLDER);
-	}
-	return out;
+	const pattern = compilePattern(needles);
+	return pattern === undefined ? text : text.replace(pattern, PLACEHOLDER);
 }
 
 class StreamRedactor {
-	#needles;
+	#pattern;
 	#tail;
 	#pending = "";
 	constructor(values) {
-		this.#needles = buildNeedles(values);
-		this.#tail = this.#needles.length === 0 ? 0 : this.#needles[0].length - 1;
+		const needles = buildNeedles(values);
+		this.#pattern = compilePattern(needles);
+		this.#tail = needles.length === 0 ? 0 : needles[0].length - 1;
 	}
 	push(chunk) {
 		if (chunk.length === 0) return "";
-		if (this.#needles.length === 0) return chunk;
-		this.#pending = redactText(this.#pending + chunk, this.#needles);
+		if (this.#pattern === undefined) return chunk;
+		this.#pending = (this.#pending + chunk).replace(this.#pattern, PLACEHOLDER);
 		if (this.#pending.length <= this.#tail) return "";
 		const cut = this.#pending.length - this.#tail;
 		const ready = this.#pending.slice(0, cut);
@@ -60,7 +73,7 @@ class StreamRedactor {
 		return ready;
 	}
 	flush() {
-		const out = redactText(this.#pending, this.#needles);
+		const out = this.#pattern === undefined ? this.#pending : this.#pending.replace(this.#pattern, PLACEHOLDER);
 		this.#pending = "";
 		return out;
 	}
@@ -232,8 +245,7 @@ function sanitizePublicOutputs(value, prefix = "", secretPaths = []) {
 		return { clean, secretPaths };
 	}
 	if (value !== null && typeof value === "object") {
-		const keys = Object.keys(value);
-		if (keys.length === 1 && keys[0] === "__redacted__") {
+		if (Object.hasOwn(value, "__redacted__")) {
 			if (prefix !== "") secretPaths.push(prefix);
 			return { clean: "<redacted>", secretPaths };
 		}

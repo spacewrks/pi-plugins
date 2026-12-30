@@ -353,9 +353,10 @@ function TextField(props: {
 		<Field.Root>
 			<Field.Label>{props.label}</Field.Label>
 			<Input
-				autoComplete={props.secret === true ? "new-password" : "off"}
+				autoComplete="off"
 				onValueChange={props.onChange}
 				placeholder={props.placeholder}
+				spellCheck={props.secret === true ? false : undefined}
 				type={props.secret === true ? "password" : "text"}
 				value={props.value}
 			/>

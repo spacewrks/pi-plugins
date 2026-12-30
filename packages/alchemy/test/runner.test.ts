@@ -885,7 +885,7 @@ describe("executeAlchemyRun", () => {
 		const project = await fakeAlchemy({
 			commands: { deploy: { steps: [{ sleepMs: 400 }, changeLine("FakeStack.Worker")] } },
 		});
-		await writeFile(join(project.folder, "alchemy.staging.ts"), 'export default await Stack("FakeStack", {});\n');
+		await writeFile(join(project.folder, "alchemy.staging.ts"), 'export default await Stack("OtherStack", {});\n');
 		try {
 			const connection = newConnection();
 			const run = (config: string) =>

@@ -509,7 +509,13 @@ export async function executeAlchemyRun(args: {
 			args.ctx,
 		);
 
-	let acquired = await acquire();
+	let acquired: Awaited<ReturnType<typeof acquire>>;
+	try {
+		acquired = await acquire();
+	} catch (error) {
+		await rm(runDir, { recursive: true, force: true }).catch(() => {});
+		throw error;
+	}
 
 	// The lock is held by another run: if that run actually finished or died, finish it and take the lock; otherwise
 	// refuse with the run that holds it.
