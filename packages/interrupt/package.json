@@ -1,6 +1,6 @@
 {
 	"name": "@spacewrks/interrupt",
-	"version": "0.4.0",
+	"version": "0.4.1",
 	"description": "Have Pi read your steering message now, while its script or command goes on in the background.",
 	"keywords": [
 		"pi-roam-plugin"

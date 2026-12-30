@@ -1,3 +1,10 @@
+## [0.4.1]
+
+### Changed
+
+- The send mode menu is compact: an icon and a name for each mode, without the explanations.
+- An interrupt's icon is a raised hand.
+
 ## [0.4.0]
 
 ### Changed

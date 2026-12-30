@@ -8,7 +8,7 @@ command that runs goes on in the background, where you can see it and stop it.
 A picker beside Send says what Enter does while Pi works. It is yours, in all your sessions:
 
 - **Interrupt** (the default): Pi reads the message now.
-- **Steer**: Pi reads it after its current step, as without the plugin. While it waits, a lightning bolt beside Send
+- **Steer**: Pi reads it after its current step, as without the plugin. While it waits, a raised hand beside Send
   interrupts for it.
 - **Queue**: Pi reads it when its run has ended.
 

@@ -19,12 +19,9 @@ export const messages = interruptPlugin.messages({
 		command: "Send as an interrupt",
 
 		mode: (mode: string) => `While Pi works, Enter sends as: ${mode}`,
-		modeTitle: "While Pi works, Enter…",
+		modeTitle: "While Pi works, Enter sends as",
 		queue: "Queue",
-		queueHint: "Pi reads it when it's done",
 		steer: "Steer",
-		steerHint: "Pi reads it after the current step",
-		interruptHint: "Pi reads it now; scripts keep running in the background",
 
 		background: "In background",
 		scripts: (n: number) => count(n, "script"),

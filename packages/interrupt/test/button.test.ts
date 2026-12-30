@@ -108,7 +108,10 @@ async function send(text: string, modifiers = 0): Promise<void> {
 async function pick(mode: "queue" | "steer" | "interrupt"): Promise<void> {
 	await page.browser.click("[data-interrupt-mode]");
 	await page.browser.settled(`[data-interrupt-pick="${mode}"]`);
-	if (mode === "queue") await shot("modes");
+	if (mode === "queue") {
+		await page.browser.wait(`document.getAnimations().every((a) => !(a instanceof CSSTransition))`); // faded in
+		await shot("modes");
+	}
 	await page.browser.click(`[data-interrupt-pick="${mode}"]`);
 	await page.browser.wait(`document.querySelector('[data-interrupt-mode="${mode}"]') !== null`);
 	await gone("[data-interrupt-pick]");

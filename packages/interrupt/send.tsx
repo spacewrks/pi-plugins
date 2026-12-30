@@ -5,12 +5,13 @@
 
 import { Composer, IconButton, Tooltip } from "@earendil-works/elanor-react";
 import {
-	BoltIcon,
 	CheckIcon,
 	type Command,
 	ErrorLine,
 	ExpandMoreIcon,
+	LayersIcon,
 	Menu,
+	SubdirectoryArrowRightIcon,
 	useAction,
 	useCommand,
 	useCommandKeys,
@@ -21,11 +22,12 @@ import {
 } from "@earendil-works/pi-roam/v1/web";
 import { usePreference } from "@earendil-works/pi-roam/v1/web/preferences";
 import type { ComposerButtonProps } from "@earendil-works/pi-roam/v1/web/transcript";
-import { useCallback, useContext, useEffect, useRef } from "react";
+import { type ComponentType, useCallback, useContext, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { Interrupts, type SendMode, SendModePreference } from "./contract.ts";
 import { DockRow } from "./dock.tsx";
 import styles from "./interrupt.module.css";
+import { InterruptIcon } from "./interrupt-icon.tsx";
 import { JobsBar } from "./jobs-bar.tsx";
 import { messages } from "./messages.ts";
 import { interruptPlugin } from "./plugin.ts";
@@ -34,7 +36,7 @@ import { interruptPlugin } from "./plugin.ts";
 export const SendInterrupt: Command = {
 	id: interruptPlugin.id("send"),
 	title: messages.message("command"),
-	icon: BoltIcon,
+	icon: InterruptIcon,
 	keys: ["alt+shift+enter"],
 };
 
@@ -118,7 +120,7 @@ export function SendControls({ where: { session, conversation } }: ComposerButto
 							/>
 						}
 					>
-						<BoltIcon />
+						<InterruptIcon />
 					</Tooltip.Trigger>
 					<Tooltip.Portal>
 						<Tooltip.Positioner side="top">
@@ -134,10 +136,10 @@ export function SendControls({ where: { session, conversation } }: ComposerButto
 }
 
 const MODES = [
-	["queue", "queueHint"],
-	["steer", "steerHint"],
-	["interrupt", "interruptHint"],
-] as const satisfies readonly (readonly [SendMode, string])[];
+	["queue", LayersIcon],
+	["steer", SubdirectoryArrowRightIcon],
+	["interrupt", InterruptIcon],
+] as const satisfies readonly (readonly [SendMode, ComponentType])[];
 
 /** What Enter does while Pi works, and the choice of it. The menu closes once a choice is saved; a refusal shows in it. */
 function ModePicker() {
@@ -165,24 +167,21 @@ function ModePicker() {
 			</Menu.Trigger>
 			<Menu.Portal>
 				<Menu.Positioner align="end" side="top" sideOffset={4}>
-					<Menu.Popup className={styles.modes}>
-						<Menu.Group>
-							<Menu.GroupLabel>{t("modeTitle")}</Menu.GroupLabel>
-							{MODES.map(([each, hint]) => (
-								<Menu.Item
-									closeOnClick={false}
-									data-interrupt-pick={each}
-									endAdornment={each === mode ? <CheckIcon /> : null}
-									key={each}
-									onClick={() => void pick(each)}
-								>
-									<span className={styles.modeWords}>
-										<span>{t(each)}</span>
-										<span className={styles.modeHint}>{t(hint)}</span>
-									</span>
-								</Menu.Item>
-							))}
-						</Menu.Group>
+					<Menu.Popup aria-label={t("modeTitle")} className={styles.modes}>
+						{MODES.map(([each, Icon]) => (
+							<Menu.Item
+								aria-checked={each === mode}
+								closeOnClick={false}
+								data-interrupt-pick={each}
+								endAdornment={each === mode ? <CheckIcon /> : null}
+								icon={<Icon />}
+								key={each}
+								onClick={() => void pick(each)}
+								role="menuitemradio"
+							>
+								{t(each)}
+							</Menu.Item>
+						))}
 						<ErrorLine text={error} />
 					</Menu.Popup>
 				</Menu.Positioner>
