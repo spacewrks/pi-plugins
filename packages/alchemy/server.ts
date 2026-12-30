@@ -1,12 +1,47 @@
-// The connection on the server: its sign-in in Pi's vault (Secrets), what the last check found, and its methods. The
-// things layer admits callers; nothing here checks one.
-import { arr, type Ctx, defineFacet, invalid, obj, type PiRoamPrincipal, str } from "@earendil-works/pi-roam/v1";
-import { thingServer } from "@earendil-works/pi-roam/v1/server";
+// The Alchemy server facet: manages the Infisical connection (master keys at `/`, service keys at `/services`),
+// serves `AlchemyStore` (run history and deployed stacks), serves `StackSecrets` (server-only secret output reader),
+// registers `AlchemyApproval`, enforces protected-stack approval on destructive operations, and recovers in-flight
+// detached runs across plugin reloads and Pi restarts.
+
+import {
+	arr,
+	type Ctx,
+	defineFacet,
+	forbidden,
+	invalid,
+	type JsonValue,
+	obj,
+	type PiRoamPrincipal,
+	type Reference,
+	type RequestId,
+	str,
+	until,
+} from "@earendil-works/pi-roam/v1";
+import { OneThing, RequestOutcomeOf, serveRequestTypes, thingServer } from "@earendil-works/pi-roam/v1/server";
 import { Secrets, withSecret } from "@earendil-works/pi-roam/v1/server/secrets";
-import { ConnectionKind, Status } from "./contract.ts";
-import { type Identity, InfisicalError, openProject } from "./infisical.ts";
+import {
+	AlchemyApproval,
+	type ConnectionId,
+	ConnectionKind,
+	type PlannedChange,
+	StackSecrets,
+	Status,
+} from "./contract.ts";
+import { type Identity, InfisicalError, openProject, type Project } from "./infisical.ts";
 import { messages } from "./messages.ts";
 import { alchemyPlugin } from "./plugin.ts";
+import {
+	detectStackName,
+	executeAlchemyRun,
+	type KeyBundle,
+	readStackSecretOutput,
+	recoverRunningRuns,
+	resolveTarget,
+} from "./runner.ts";
+import { AlchemyStore, serveStore } from "./store.ts";
+
+/** Maximum runs exposed in reactive `runs` state (newest first). */
+const RUNS_STATE_LIMIT = 100;
 
 /** What is kept of the connection: `token` names the sign-in in Secrets (`""`: none), never the sign-in itself. */
 const Kept = alchemyPlugin.thingValue(ConnectionKind, "sign-in", {
@@ -15,39 +50,108 @@ const Kept = alchemyPlugin.thingValue(ConnectionKind, "sign-in", {
 	empty: { status: "unconnected", project: "", token: "", keys: [], problem: "" },
 });
 
-export default defineFacet((host) => {
+/** Sorted names of app service keys under `/services` in Infisical (separate from `Kept` so v1 sign-in stays intact). */
+const ServiceKeys = alchemyPlugin.thingValue(ConnectionKind, "service-keys", {
+	version: 1,
+	schema: arr(str()),
+	empty: [],
+});
+
+export default defineFacet((host, facetSelf) => {
+	serveStore(host);
+	serveRequestTypes(facetSelf, [AlchemyApproval]);
+
+	// Track background recovery watchers so we keep references cleanly until they settle.
+	const recoveryWatchers = new Set<Promise<unknown>>();
+
+	// Server-only contract for other plugins (e.g. sandbox plugin reading a Boat key).
+	host.serve(StackSecrets, (_params, self) => {
+		const store = self.get(AlchemyStore, {});
+		const secrets = self.get(Secrets, {});
+		return {
+			readSecretOutput: async ({ stack, stage, output }, ctx) => {
+				const one = await ctx.get(OneThing, { kind: ConnectionKind.name });
+				const connection = (await until(one.thing, (id) => id !== "", ctx)) as ConnectionId;
+				const deployed = await store.getStack({ connection, stack, stage }, ctx);
+				if (deployed === null) {
+					throw invalid("args", `alchemy: stack ${stack} (${stage}) is not deployed`);
+				}
+				const kept = Kept.at(self, connection);
+				const { token, project } = kept.value.value;
+				if (token === "") {
+					throw invalid("args", "alchemy: not connected", { message: messages.message("notConnected") });
+				}
+				const bundle = await loadKeyBundle(secrets, connection, token, project, ctx);
+				const value = await readStackSecretOutput({
+					folder: deployed.folder,
+					config: deployed.config,
+					stack: deployed.stack,
+					stage: deployed.stage,
+					output,
+					keys: bundle,
+				});
+				return { value };
+			},
+		};
+	});
+
 	thingServer(host, ConnectionKind, {
-		values: [Kept],
+		values: [Kept, ServiceKeys],
 		implement: ({ thing, self }) => {
 			const kept = Kept.at(self, thing);
+			const serviceKeys = ServiceKeys.at(self, thing);
 			const secrets = self.get(Secrets, {});
+			const store = self.get(AlchemyStore, {});
 
-			/** The project, signed in to with the kept sign-in. */
-			const open = async (ctx: Ctx<PiRoamPrincipal>) => {
-				const { token, project } = kept.value.value;
+			const stacksQuery = self.liveQuery(store.stacks.ofConnection, { connection: thing }, { first: 500 });
+			const runsQuery = self.liveQuery(store.runs.ofConnection, { connection: thing }, { first: RUNS_STATE_LIMIT });
+
+			// Recover any runs left in `running` state from before a plugin reload or Pi restart.
+			self.open(
+				async (ctx) => {
+					await recoverRunningRuns(store, ctx, recoveryWatchers);
+					return null;
+				},
+				() => {},
+			);
+
+			/** Opens the Infisical project using the sign-in kept in Pi's vault. */
+			const open = async (ctx: Ctx<PiRoamPrincipal>): Promise<{ project: Project; identity: Identity }> => {
+				const { token, project: slug } = kept.value.value;
 				if (token === "")
 					throw invalid("args", "alchemy: not connected", { message: messages.message("notConnected") });
-				// Written by `connect`: an identity's JSON.
-				const identity = await withSecret(
-					secrets,
-					{ thing, token },
-					(bytes) => JSON.parse(new TextDecoder().decode(bytes)) as Identity,
-					ctx,
-				);
-				return openProject(identity, project);
+				const identity = await readIdentity(secrets, thing, token, ctx);
+				return { project: await openProject(identity, slug), identity };
+			};
+
+			/** Loads master keys, service keys, and fresh `INFISICAL_TOKEN` into a key bundle for the runner. */
+			const bundleForRun = async (ctx: Ctx<PiRoamPrincipal>): Promise<KeyBundle> => {
+				const { token, project: slug } = kept.value.value;
+				if (token === "")
+					throw invalid("args", "alchemy: not connected", { message: messages.message("notConnected") });
+				return told(() => loadKeyBundle(secrets, thing, token, slug, ctx));
 			};
 
 			return {
 				status: () => self.derive([kept.value], ([value]) => value.status),
 				project: () => self.derive([kept.value], ([value]) => value.project),
 				keys: () => self.derive([kept.value], ([value]) => value.keys),
+				serviceKeys: () => serviceKeys.value,
 				problem: () => self.derive([kept.value], ([value]) => value.problem),
+				stacks: () => self.derive([stacksQuery], ([{ rows }]) => rows),
+				runs: () => self.derive([runsQuery], ([{ rows }]) => rows),
+				readRun: ({ id }, ctx) => store.readRun({ connection: thing, id }, ctx),
 				connect: async ({ project, clientId, clientSecret }, ctx) => {
 					const identity: Identity = { clientId: clientId.trim(), clientSecret: clientSecret.trim() };
-					const keys = await told(async () => names(await (await openProject(identity, project)).read()));
+					const { masterNames, serviceNames } = await told(async () => {
+						const opened = await openProject(identity, project);
+						const [masterMap, serviceMap] = await Promise.all([opened.read(), opened.readServices()]);
+						return { masterNames: names(masterMap), serviceNames: names(serviceMap) };
+					});
 					const value = new TextEncoder().encode(JSON.stringify(identity));
 					const token = await secrets.put({ thing, value }, ctx).finally(() => value.fill(0));
-					await kept.update(() => ({ status: "connected", project, token, keys, problem: "" }), ctx);
+					await kept.update(() => ({ status: "connected", project, token, keys: masterNames, problem: "" }), ctx);
+					await serviceKeys.update(() => serviceNames, ctx);
 					// The sign-in it replaced, and any a stopped connect left.
 					await secrets.keepOnly({ thing, tokens: [token] }, ctx);
 					return null;
@@ -55,12 +159,19 @@ export default defineFacet((host) => {
 				check: async (_args, ctx) => {
 					const { token } = kept.value.value;
 					try {
-						const keys = names(await (await open(ctx)).read());
+						const { project: opened } = await open(ctx);
+						const [masterMap, serviceMap] = await Promise.all([opened.read(), opened.readServices()]);
+						const masterNames = names(masterMap);
+						const serviceNames = names(serviceMap);
 						await kept.update(
 							// Replaced meanwhile: the newer sign-in's word stands.
-							(now) => (now.token === token ? { ...now, status: "connected", keys, problem: "" } : now),
+							(now) =>
+								now.token === token ? { ...now, status: "connected", keys: masterNames, problem: "" } : now,
 							ctx,
 						);
+						if (kept.value.value.token === token) {
+							await serviceKeys.update(() => serviceNames, ctx);
+						}
 						return true;
 					} catch (error) {
 						if (!(error instanceof InfisicalError)) throw error;
@@ -72,14 +183,240 @@ export default defineFacet((host) => {
 					}
 				},
 				setKey: async ({ name, value }, ctx) => {
-					await told(async () => (await open(ctx)).write(name, value.trim()));
+					await told(async () => (await open(ctx)).project.write(name, value.trim()));
 					await kept.update((now) => ({ ...now, keys: [...new Set([...now.keys, name])].sort() }), ctx);
 					return null;
+				},
+				setServiceKey: async ({ name, value }, ctx) => {
+					await told(async () => (await open(ctx)).project.writeService(name, value.trim()));
+					await serviceKeys.update((now) => [...new Set([...now, name])].sort(), ctx);
+					return null;
+				},
+				setProtected: ({ stack, stage, protected: value }, ctx) =>
+					store.setProtected({ connection: thing, stack, stage, protected: value }, ctx),
+				checkProtection: async ({ folder, stage, config, operation }, ctx) => {
+					const target = await resolveTarget(folder, config);
+					const stackHint = await detectStackName(target.entrypoint);
+					const existing = await store.findStack(
+						{ connection: thing, folder: target.folder, config: target.config, stack: stackHint, stage },
+						ctx,
+					);
+					if (existing === null || !existing.protected) {
+						return {
+							protected: false,
+							stack: existing?.stack ?? stackHint,
+							stage,
+							resources: existing?.resources ?? [],
+							destructive: [],
+						};
+					}
+					if (operation === "destroy") {
+						const destructive: PlannedChange[] = existing.resources.map((r) => ({
+							...r,
+							action: "delete",
+						}));
+						return {
+							protected: true,
+							stack: existing.stack,
+							stage,
+							resources: existing.resources,
+							destructive,
+						};
+					}
+					// For deploy on a protected stack, run a non-mutating plan to see if any resource would be deleted or replaced.
+					const bundle = await bundleForRun(ctx);
+					const planned = await executeAlchemyRun({
+						store,
+						connection: thing,
+						command: "plan",
+						folder: target.folder,
+						config: target.config,
+						stage,
+						who: whoOf(ctx.principal),
+						keys: bundle,
+						ctx,
+					});
+					const destructive = planned.changes.filter(isDestructiveChange);
+					return {
+						protected: true,
+						stack: planned.stack || existing.stack,
+						stage,
+						resources: existing.resources,
+						destructive,
+					};
+				},
+				plan: async ({ folder, stage, config }, ctx) => {
+					const bundle = await bundleForRun(ctx);
+					return executeAlchemyRun({
+						store,
+						connection: thing,
+						command: "plan",
+						folder,
+						config,
+						stage,
+						who: whoOf(ctx.principal),
+						keys: bundle,
+						ctx,
+					});
+				},
+				deploy: async ({ folder, stage, config, approval }, ctx) => {
+					const target = await resolveTarget(folder, config);
+					const stackHint = await detectStackName(target.entrypoint);
+					const existing = await store.findStack(
+						{ connection: thing, folder: target.folder, config: target.config, stack: stackHint, stage },
+						ctx,
+					);
+					const bundle = await bundleForRun(ctx);
+
+					// Server-side defense-in-depth for protected stacks when called by a session worker (agent).
+					if (existing?.protected === true && ctx.principal?.kind === "worker") {
+						const planned = await executeAlchemyRun({
+							store,
+							connection: thing,
+							command: "plan",
+							folder: target.folder,
+							config: target.config,
+							stage,
+							who: whoOf(ctx.principal),
+							keys: bundle,
+							ctx,
+						});
+						const destructive = planned.changes.filter(isDestructiveChange);
+						if (destructive.length > 0) {
+							await assertApproved(approval, existing.stack, stage, ctx);
+						}
+					}
+
+					return executeAlchemyRun({
+						store,
+						connection: thing,
+						command: "deploy",
+						folder: target.folder,
+						config: target.config,
+						stage,
+						who: whoOf(ctx.principal),
+						keys: bundle,
+						ctx,
+					});
+				},
+				destroy: async ({ folder, stage, config, approval }, ctx) => {
+					const target = await resolveTarget(folder, config);
+					const stackHint = await detectStackName(target.entrypoint);
+					const existing = await store.findStack(
+						{ connection: thing, folder: target.folder, config: target.config, stack: stackHint, stage },
+						ctx,
+					);
+
+					// Server-side defense-in-depth: a session worker (agent) destroying a protected stack needs approval.
+					if (existing?.protected === true && ctx.principal?.kind === "worker") {
+						await assertApproved(approval, existing.stack, stage, ctx);
+					}
+
+					const bundle = await bundleForRun(ctx);
+					return executeAlchemyRun({
+						store,
+						connection: thing,
+						command: "destroy",
+						folder: target.folder,
+						config: target.config,
+						stage,
+						who: whoOf(ctx.principal),
+						keys: bundle,
+						ctx,
+					});
 				},
 			};
 		},
 	});
 });
+
+/** Reads the saved Infisical machine identity from Pi's vault. */
+async function readIdentity(
+	secrets: Reference<typeof Secrets>,
+	thing: ConnectionId,
+	token: string,
+	ctx: Ctx<PiRoamPrincipal>,
+): Promise<Identity> {
+	return withSecret(
+		secrets,
+		{ thing, token },
+		(bytes) => JSON.parse(new TextDecoder().decode(bytes)) as Identity,
+		ctx,
+	);
+}
+
+/** Loads master keys, service keys, and fresh `INFISICAL_TOKEN` for a run, collecting every secret value to redact. */
+async function loadKeyBundle(
+	secrets: Reference<typeof Secrets>,
+	thing: ConnectionId,
+	token: string,
+	projectSlug: string,
+	ctx: Ctx<PiRoamPrincipal>,
+): Promise<KeyBundle> {
+	const identity = await readIdentity(secrets, thing, token, ctx);
+	const opened = await openProject(identity, projectSlug);
+	const [masterMap, serviceMap] = await Promise.all([opened.read(), opened.readServices()]);
+
+	// Service keys first, then master keys so a service key can never shadow a provisioning master key.
+	const envKeys: Record<string, string> = {};
+	const secretValues = new Set<string>([identity.clientSecret, opened.accessToken]);
+
+	for (const [k, v] of serviceMap) {
+		envKeys[k] = v;
+		secretValues.add(v);
+	}
+	for (const [k, v] of masterMap) {
+		envKeys[k] = v;
+		secretValues.add(v);
+	}
+	// Expose the fresh Infisical access token to Alchemy's Infisical provider when not already overridden.
+	if (!("INFISICAL_TOKEN" in envKeys)) {
+		envKeys.INFISICAL_TOKEN = opened.accessToken;
+	}
+
+	return { envKeys, secretValues: [...secretValues] };
+}
+
+/** Whether a planned change deletes or replaces a resource. */
+export function isDestructiveChange(change: PlannedChange): boolean {
+	return change.action === "delete" || change.action === "replace" || change.action === "orphaned";
+}
+
+/** Verifies that `approval` names a resolved approval request with `{ allow: true }`. */
+async function assertApproved(
+	approval: RequestId | undefined,
+	stack: string,
+	stage: string,
+	ctx: Ctx<PiRoamPrincipal>,
+): Promise<void> {
+	if (approval === undefined) {
+		throw forbidden(`alchemy: protected stack ${stack} (${stage}) requires a person's approval`, {
+			message: messages.message("approvalRequired"),
+		});
+	}
+	const ref = await ctx.get(RequestOutcomeOf, { request: approval });
+	try {
+		const outcome = ref.outcome.value;
+		if (outcome.kind === "resolved" && isAllowResult(outcome.result)) return;
+		throw forbidden(`alchemy: approval ${approval} did not approve changes to protected stack ${stack} (${stage})`, {
+			message: messages.message("approvalRequired"),
+		});
+	} finally {
+		ref.release();
+	}
+}
+
+function isAllowResult(result: JsonValue | undefined): boolean {
+	return typeof result === "object" && result !== null && !Array.isArray(result) && result.allow === true;
+}
+
+/** Human-readable attribution of who ran a command. */
+function whoOf(principal: PiRoamPrincipal | undefined): string {
+	if (principal === undefined) return "unknown";
+	if (principal.kind === "person") return principal.name || `person:${principal.person}`;
+	if (principal.kind === "worker") return `agent:${principal.session}`;
+	return "server";
+}
 
 /** The names of `keys`, sorted. */
 function names(keys: ReadonlyMap<string, string>): string[] {

@@ -1,11 +1,16 @@
-// The Infisical calls the plugin makes: sign in as a machine identity, find a project by its slug, read its secrets, and
-// write one. An error never carries a response's body or a request's: either may hold a secret.
+// The Infisical calls the plugin makes: sign in as a machine identity, find a project by its slug, read and write
+// master keys at `/` and app service keys at `/services`. An error never carries a response's body or a request's:
+// either may hold a secret.
 
 /** Infisical's US cloud, where accounts live unless they chose another region. */
 const BASE = "https://us.infisical.com";
 
-/** The one environment and folder the master keys are in. */
-const WHERE = { environment: "prod", secretPath: "/" } as const;
+/** The environment keys live in. */
+const ENVIRONMENT = "prod";
+
+/** Master keys live at `/`; app service keys live at `/services`. */
+export const MASTER_PATH = "/";
+export const SERVICES_PATH = "/services";
 
 const TIMEOUT_MS = 20_000;
 
@@ -26,10 +31,16 @@ export class InfisicalError extends Error {
 
 /** A signed-in connection to one project. */
 export type Project = {
-	/** Every master key, by name. */
+	/** Fresh access token from this sign-in, for the runner's `INFISICAL_TOKEN` env var (never stored or shown). */
+	readonly accessToken: string;
+	/** Every master key at `/`, by name. */
 	read(): Promise<ReadonlyMap<string, string>>;
-	/** Adds key `name`, or replaces its value. */
+	/** Adds master key `name` at `/`, or replaces its value. */
 	write(name: string, value: string): Promise<void>;
+	/** Every app service key at `/services`, by name; empty when the folder does not exist yet. */
+	readServices(): Promise<ReadonlyMap<string, string>>;
+	/** Adds app service key `name` at `/services`, creating the folder if needed, or replaces its value. */
+	writeService(name: string, value: string): Promise<void>;
 };
 
 /** Signs in as `identity` and finds project `slug`. */
@@ -58,19 +69,48 @@ export async function openProject(identity: Identity, slug: string, fetcher: typ
 	const found = await call("GET", `/api/v1/projects/slug/${encodeURIComponent(slug)}`, token);
 	const project = field(await json(found, "project lookup"), "id");
 
-	const read = async () => {
-		const query = new URLSearchParams({ projectId: project, ...WHERE, viewSecretValue: "true" });
-		const answer = await json(await call("GET", `/api/v4/secrets?${query}`, token), "reading secrets");
+	const readAt = async (secretPath: string, missingIsEmpty: boolean): Promise<ReadonlyMap<string, string>> => {
+		const query = new URLSearchParams({
+			projectId: project,
+			environment: ENVIRONMENT,
+			secretPath,
+			viewSecretValue: "true",
+		});
+		const response = await call("GET", `/api/v4/secrets?${query}`, token);
+		if (missingIsEmpty && response.status === 404) return new Map();
+		const answer = await json(response, "reading secrets");
 		const secrets = (answer as { secrets?: unknown }).secrets;
 		if (!Array.isArray(secrets)) throw new InfisicalError("unreachable", "reading secrets answered no list");
 		return new Map(secrets.map((secret) => [field(secret, "secretKey"), field(secret, "secretValue")] as const));
 	};
+
+	const ensureServicesFolder = async () => {
+		const response = await call("POST", "/api/v2/folders", token, {
+			projectId: project,
+			environment: ENVIRONMENT,
+			name: "services",
+			path: MASTER_PATH,
+		});
+		// 200/201 created; 400/409 already exists.
+		if (response.ok || response.status === 400 || response.status === 409) return;
+		await json(response, "creating /services folder");
+	};
+
+	const writeAt = async (secretPath: string, name: string, value: string, missingIsEmpty: boolean) => {
+		const existing = await readAt(secretPath, missingIsEmpty);
+		const method = existing.has(name) ? "PATCH" : "POST";
+		const body = { projectId: project, environment: ENVIRONMENT, secretPath, secretValue: value };
+		await json(await call(method, `/api/v4/secrets/${encodeURIComponent(name)}`, token, body), "writing a secret");
+	};
+
 	return {
-		read,
-		write: async (name, value) => {
-			const method = (await read()).has(name) ? "PATCH" : "POST";
-			const body = { projectId: project, ...WHERE, secretValue: value };
-			await json(await call(method, `/api/v4/secrets/${encodeURIComponent(name)}`, token, body), "writing a secret");
+		accessToken: token,
+		read: () => readAt(MASTER_PATH, false),
+		write: (name, value) => writeAt(MASTER_PATH, name, value, false),
+		readServices: () => readAt(SERVICES_PATH, true),
+		writeService: async (name, value) => {
+			await ensureServicesFolder();
+			await writeAt(SERVICES_PATH, name, value, true);
 		},
 	};
 }
