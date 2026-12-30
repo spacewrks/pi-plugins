@@ -76,8 +76,9 @@ export default defineFacet((host, facetSelf) => {
 				if (deployed === null) {
 					throw invalid("args", `alchemy: stack ${stack} (${stage}) is not deployed`);
 				}
-				const kept = Kept.at(self, connection);
-				const { token, project } = kept.value.value;
+				// This object is not the connection's own, so it reads the kept sign-in through its owner (`Kept.at` is
+				// a factory's alone).
+				const { token, project } = await keptSignIn(connection, ctx);
 				if (token === "") {
 					throw invalid("args", "alchemy: not connected", { message: messages.message("notConnected") });
 				}
@@ -192,8 +193,14 @@ export default defineFacet((host, facetSelf) => {
 					await serviceKeys.update((now) => [...new Set([...now, name])].sort(), ctx);
 					return null;
 				},
-				setProtected: ({ stack, stage, protected: value }, ctx) =>
-					store.setProtected({ connection: thing, stack, stage, protected: value }, ctx),
+				setProtected: async ({ stack, stage, protected: value }, ctx) => {
+					// The contract gives `protect` to people alone; a session's agents or other server code holding the
+					// connection this way are refused here too.
+					if (ctx.principal?.kind !== "person") {
+						throw forbidden(`alchemy: only a person protects a stack (${stack}, ${stage})`);
+					}
+					return store.setProtected({ connection: thing, stack, stage, protected: value }, ctx);
+				},
 				checkProtection: async ({ folder, stage, config, operation }, ctx) => {
 					const target = await resolveTarget(folder, config);
 					const stackHint = await detectStackName(target.entrypoint);
@@ -268,8 +275,9 @@ export default defineFacet((host, facetSelf) => {
 					);
 					const bundle = await bundleForRun(ctx);
 
-					// Server-side defense-in-depth for protected stacks when called by a session worker (agent).
-					if (existing?.protected === true && ctx.principal?.kind === "worker") {
+					// Server-side defense-in-depth for protected stacks: whoever is not the person deciding (a session's
+					// agents, other server code) needs a settled approval for a deletion or replacement.
+					if (existing?.protected === true && approvalNeeded(ctx)) {
 						const planned = await executeAlchemyRun({
 							store,
 							connection: thing,
@@ -307,8 +315,9 @@ export default defineFacet((host, facetSelf) => {
 						ctx,
 					);
 
-					// Server-side defense-in-depth: a session worker (agent) destroying a protected stack needs approval.
-					if (existing?.protected === true && ctx.principal?.kind === "worker") {
+					// Server-side defense-in-depth: an agent (or other server code) destroying a protected stack needs a
+					// person's settled approval.
+					if (existing?.protected === true && approvalNeeded(ctx)) {
 						await assertApproved(approval, existing.stack, stage, ctx);
 					}
 
@@ -329,6 +338,30 @@ export default defineFacet((host, facetSelf) => {
 		},
 	});
 });
+
+/**
+ * Reads what a connection keeps (`Kept`) from server code that is not the connection's own object: its token names the
+ * sign-in in the vault and its project is the slug, both never part of any contract a page or an agent reaches.
+ */
+async function keptSignIn(
+	connection: ConnectionId,
+	ctx: Ctx<PiRoamPrincipal>,
+): Promise<{ token: string; project: string }> {
+	const values = await ctx.get(Kept["~owner"].Store, {});
+	try {
+		// The store keeps each value as `{ value }` of the document's JSON; a value a kind never wrote is `empty`.
+		const stored = await values.values.get(connection, ctx);
+		const kept = (typeof stored === "object" && stored !== null ? stored.value : undefined) as
+			| Readonly<Record<string, unknown>>
+			| undefined;
+		return {
+			token: typeof kept?.token === "string" ? kept.token : "",
+			project: typeof kept?.project === "string" ? kept.project : "",
+		};
+	} finally {
+		values.release();
+	}
+}
 
 /** Reads the saved Infisical machine identity from Pi's vault. */
 async function readIdentity(
@@ -377,33 +410,48 @@ async function loadKeyBundle(
 	return { envKeys, secretValues: [...secretValues] };
 }
 
+/**
+ * Whether `ctx`'s caller must present a person's approval before a destructive change to a protected stack: everyone but
+ * a person does. A person decides (their click is the decision); a session's agents and other server code act for
+ * someone and must carry the approval a person settled.
+ */
+function approvalNeeded(ctx: Ctx<PiRoamPrincipal>): boolean {
+	return ctx.principal?.kind !== "person";
+}
+
 /** Whether a planned change deletes or replaces a resource. */
 export function isDestructiveChange(change: PlannedChange): boolean {
 	return change.action === "delete" || change.action === "replace" || change.action === "orphaned";
 }
 
-/** Verifies that `approval` names a resolved approval request with `{ allow: true }`. */
+/**
+ * Verifies that `approval` names a request a person settled with `{ allow: true }`. Anything else refuses: no id, an id
+ * this Pi does not know (a stale or made-up one), one still open, a decline, or an answer that is not an allow. The
+ * refusal never repeats what the request was answered with.
+ */
 async function assertApproved(
 	approval: RequestId | undefined,
 	stack: string,
 	stage: string,
 	ctx: Ctx<PiRoamPrincipal>,
 ): Promise<void> {
-	if (approval === undefined) {
-		throw forbidden(`alchemy: protected stack ${stack} (${stage}) requires a person's approval`, {
+	const refusal = () =>
+		forbidden(`alchemy: protected stack ${stack} (${stage}) requires a person's approval`, {
 			message: messages.message("approvalRequired"),
 		});
-	}
-	const ref = await ctx.get(RequestOutcomeOf, { request: approval });
+	if (approval === undefined) throw refusal();
+	// A request that is gone (or that this Pi cannot answer for) approves nothing; asking must not fail differently.
+	const ref = await ctx.get(RequestOutcomeOf, { request: approval }).catch(() => undefined);
+	if (ref === undefined) throw refusal();
 	try {
 		const outcome = ref.outcome.value;
 		if (outcome.kind === "resolved" && isAllowResult(outcome.result)) return;
-		throw forbidden(`alchemy: approval ${approval} did not approve changes to protected stack ${stack} (${stage})`, {
-			message: messages.message("approvalRequired"),
-		});
+	} catch {
+		// The outcome could not be read: treat it as no approval at all.
 	} finally {
 		ref.release();
 	}
+	throw refusal();
 }
 
 function isAllowResult(result: JsonValue | undefined): boolean {
