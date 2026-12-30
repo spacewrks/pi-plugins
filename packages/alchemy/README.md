@@ -3,7 +3,12 @@
 Lets agents provision infrastructure with [Alchemy](https://alchemy.run), using master keys kept in one isolated
 Infisical project.
 
-**Status: early.** The Infisical connection works. Planning, deploying and the agent tools are not built yet.
+**Status: early, not useful on its own yet.** You can connect Infisical and save master keys. It cannot plan or deploy
+anything, and agents get no tools from it yet.
+
+```sh
+pi-roam plugin install npm:@spacewrks/alchemy
+```
 
 ## Setup
 
