@@ -54,48 +54,26 @@ type Asked = {
 	readonly key: string;
 };
 
-const NAMESPACE_DESCRIPTION =
-	"Alchemy: provision, inspect and destroy cloud infrastructure (Cloudflare, Boat, etc.) without touching master keys.";
+/** How a `folder` argument is read, as every tool that runs alchemy says it. */
+const FOLDER_NOTE = "Absolute path of the project folder (package.json, alchemy.run.ts).";
 
+/** How a `stage` argument is read. */
+const STAGE_NOTE = "Stage name: lowercase letters, digits, '-' or '_'.";
+
+/** How a `config` argument is read. */
+const CONFIG_NOTE = "Entrypoint inside folder (default 'alchemy.run.ts').";
+
+const NAMESPACE_DESCRIPTION =
+	"Alchemy: provision and destroy cloud infrastructure (Cloudflare, Boat, etc.) without touching a key value.";
+
+/**
+ * `api()`'s header shows instructions of at most 400 characters inline; longer ones are only a pointer to
+ * `describeNamespace()`. These stay under that, and the whole starter project lives in `services`' description.
+ */
 const NAMESPACE_INSTRUCTIONS = [
-	"Provision infrastructure with Alchemy (alchemy@2.0.0-beta.88, effect@4.2.0) — the plugin supplies master keys and service keys as environment variables and scrubs all secrets from output.",
-	'Workflow: 1) Call services() to see available master keys and service keys. 2) Create a project folder with package.json (alchemy@2.0.0-beta.88, @effect/platform-node@4.2.0, effect@4.2.0, plus providers like @alchemy.run/cloudflare@2.0.0-beta.88, @alchemy.run/boat@2.0.0-beta.88) and install deps (`/home/pete/.bun/bin/bun install` or `npm install`). 3) Put each Cloudflare Worker in its own file (e.g. `worker.ts`, importing only `@alchemy.run/cloudflare` and `effect/*`, NOT `alchemy` or `Cloudflare.providers()`/`Cloudflare.state()`, so the Worker bundle stays small and avoids Node-only imports). 4) Write `alchemy.run.ts` using `Cloudflare.state({ workerName: "pi-alchemy-state" })`. 5) Run plan(), then deploy(), and destroy() when done.',
-	"Starter `worker.ts`:",
-	"```ts",
-	'import * as Cloudflare from "@alchemy.run/cloudflare";',
-	'import * as Config from "effect/Config";',
-	'import * as Effect from "effect/Effect";',
-	'import * as HttpServerResponse from "effect/http/HttpServerResponse";',
-	"",
-	'export default Cloudflare.Worker("Api", { main: import.meta.url, url: true }, Effect.gen(function* () {',
-	'  // Optional app service key from /services: const apiKey = yield* Config.Redacted("OPENAI_API_KEY");',
-	"  return {",
-	"    fetch: Effect.gen(function* () {",
-	'      return HttpServerResponse.text("Hello, world!");',
-	"    }),",
-	"  };",
-	"}));",
-	"```",
-	"Starter `alchemy.run.ts` (Cloudflare Worker + narrow Boat API key):",
-	"```ts",
-	'import * as Alchemy from "alchemy";',
-	'import * as Boat from "@alchemy.run/boat";',
-	'import * as Cloudflare from "@alchemy.run/cloudflare";',
-	'import * as Effect from "effect/Effect";',
-	'import * as Layer from "effect/Layer";',
-	'import Api from "./worker.ts";',
-	"",
-	'export default Alchemy.Stack("MyApp", {',
-	"  providers: Layer.mergeAll(Cloudflare.providers(), Boat.providers()),",
-	'  state: Cloudflare.state({ workerName: "pi-alchemy-state" }),',
-	"}, Effect.gen(function* () {",
-	"  const worker = yield* Api;",
-	'  const boatKey = yield* Boat.ApiKey("SandboxKey", { actions: ["sandbox.create", "sandbox.read", "sandbox.delete-own", "exec"] });',
-	"  return { url: worker.url, boatKey: boatKey.key };",
-	"}));",
-	"```",
-	"Note: Boat's `full-sandbox` preset cannot create/resume/delete sandboxes — pass an explicit `actions` list instead.",
-].join("\n");
+	"Copy the starter project in the services() description (packages, worker.ts, alchemy.run.ts) into a folder: plan() previews, deploy() applies, stacks() lists, destroy() removes.",
+	'Every run gets the keys as environment variables: master keys from the Infisical root, app keys from /services (Config.Redacted("NAME")).',
+].join(" ");
 
 export default defineFacet((_host, self) => {
 	let activeSession: SessionId | undefined;
@@ -127,17 +105,59 @@ async function resolveConnectionWith<T extends "read" | "run">(
 	return narrowed;
 }
 
+/**
+ * `services`' description: the whole starter project a fresh agent needs, and the names of the keys it gets. The
+ * starter lives here once, so that `api("<namespace>")` shows it whole: code mode cuts a namespace whose tools and
+ * instructions together pass 6000 characters, while a tool asked for by name is never cut. Keep these texts lean.
+ */
+const SERVICES_DESCRIPTION = [
+	"Lists the Alchemy connection's status and the NAMES (never values) of the master keys, the app keys under /services, and the starter project:",
+	"",
+	"package.json: alchemy@2.0.0-beta.88, @alchemy.run/cloudflare@2.0.0-beta.88, @alchemy.run/boat@2.0.0-beta.88, effect@4.2.0, @effect/platform-node@4.2.0; `/home/pete/.bun/bin/bun install` (or `npm install`) — a run uses the folder's own node_modules/.bin/alchemy.",
+	"",
+	"worker.ts — one Worker per file, importing only @alchemy.run/cloudflare and effect/*, never `alchemy` or Cloudflare.providers()/Cloudflare.state():",
+	"```ts",
+	'import * as Cloudflare from "@alchemy.run/cloudflare";',
+	'import * as Effect from "effect/Effect";',
+	'import * as HttpServerResponse from "effect/http/HttpServerResponse";',
+	"",
+	'export default Cloudflare.Worker("Api", { main: import.meta.url, url: true }, Effect.gen(function* () {',
+	'  return { fetch: Effect.gen(function* () { return HttpServerResponse.text("Hello, world!"); }) };',
+	"}));",
+	"```",
+	"",
+	'alchemy.run.ts, with its own state store (`Cloudflare.state({ workerName: "pi-alchemy-state" })`):',
+	"```ts",
+	'import * as Alchemy from "alchemy";',
+	'import * as Boat from "@alchemy.run/boat";',
+	'import * as Cloudflare from "@alchemy.run/cloudflare";',
+	'import * as Effect from "effect/Effect";',
+	'import * as Layer from "effect/Layer";',
+	'import Api from "./worker.ts";',
+	"",
+	'export default Alchemy.Stack("MyApp", {',
+	"  providers: Layer.mergeAll(Cloudflare.providers(), Boat.providers()),",
+	'  state: Cloudflare.state({ workerName: "pi-alchemy-state" }),',
+	"}, Effect.gen(function* () {",
+	"  const worker = yield* Api;",
+	'  const boat = yield* Boat.ApiKey("SandboxKey", { actions: ["sandbox.create", "sandbox.read", "sandbox.delete-own", "exec"] });',
+	"  return { url: worker.url, boatKey: boat.key };",
+	"}));",
+	"```",
+	"",
+	'An app service key: `yield* Config.Redacted("NAME")` in Construction (effect/Config), `Redacted.value(key)` at run time. Boat\'s `full-sandbox` preset cannot create, resume or delete sandboxes: pass explicit `actions`. Stages: ^[a-z0-9][a-z0-9_-]*$.',
+].join("\n");
+
 /** `spacewrks__alchemy__connection__services`: key names (master keys and app service keys), never values. */
 function services(here: Reference<typeof Workspace>) {
 	return defineTool({
 		name: "services",
-		description:
-			'Lists the configured Alchemy connection status and the NAMES (never values) of available master provisioning keys (e.g. CLOUDFLARE_API_TOKEN, BOAT_API_KEY) and app service keys (under /services, read in stacks with Config.Redacted("NAME")).',
+		description: SERVICES_DESCRIPTION,
 		parameters: obj({}),
 		structuredOutputSchema: obj({
-			status: described(oneOf("unconnected", "connected", "failed"), "Whether Alchemy is connected to Infisical."),
-			masterKeys: described(arr(str()), "Sorted names of provisioning master keys injected into Alchemy runs."),
-			serviceKeys: described(arr(str()), "Sorted names of app service keys available via Config.Redacted."),
+			status: described(oneOf("unconnected", "connected", "failed"), "Whether Alchemy reached Infisical."),
+			masterKeys: described(arr(str()), "Names of the provisioning keys each run gets as environment variables."),
+			serviceKeys: described(arr(str()), "Names of the app keys a stack reads with Config.Redacted."),
 		}),
 		replay: "safe",
 		execute: async (_args, _api, context) =>
@@ -159,11 +179,11 @@ function plan(here: Reference<typeof Workspace>) {
 	return defineTool({
 		name: "plan",
 		description:
-			"Previews what deploying an Alchemy stack would create, update, replace, or delete without changing any cloud resource. Runs the folder's own `node_modules/.bin/alchemy` with keys from Infisical and returns planned changes and cleaned output.",
+			"Previews what a deploy would create, update, replace, orphan or delete without touching any cloud resource: runs the folder's own alchemy with the keys injected.",
 		parameters: obj({
-			folder: described(FolderPath, "Absolute path to the Alchemy project folder on this machine."),
-			stage: described(StageName, "Stage name (lowercase letters, digits, '-' or '_', e.g. 'dev' or 'staging')."),
-			config: opt(described(ConfigPath, "Optional relative entrypoint file (defaults to 'alchemy.run.ts').")),
+			folder: described(FolderPath, FOLDER_NOTE),
+			stage: described(StageName, STAGE_NOTE),
+			config: opt(described(ConfigPath, CONFIG_NOTE)),
 		}),
 		structuredOutputSchema: obj({
 			runId: RunId,
@@ -171,7 +191,7 @@ function plan(here: Reference<typeof Workspace>) {
 			stage: str(),
 			status: oneOf("succeeded", "failed"),
 			summary: str(),
-			changes: arr(PlannedChange),
+			changes: described(arr(PlannedChange), "The resources a deploy would create, update, replace or delete."),
 			log: str(),
 			error: str(),
 		}),
@@ -201,11 +221,11 @@ function deploy(here: Reference<typeof Workspace>) {
 	return defineTool({
 		name: "deploy",
 		description:
-			"Deploys an Alchemy stack for a stage using the folder's own `node_modules/.bin/alchemy`. Ordinary stacks deploy with no approval; on a protected stack, deletes or replacements wait for a person's approval. Returns public outputs (secrets shown as '<redacted>') and cleaned log.",
+			"Deploys the stack for a stage: runs the folder's own alchemy with the keys injected, and answers the status, changes, public outputs (secrets masked) and log. An ordinary stack deploys at once; a protected stack's deletes, replacements or orphaned resources wait for a person's approval.",
 		parameters: obj({
-			folder: described(FolderPath, "Absolute path to the Alchemy project folder on this machine."),
-			stage: described(StageName, "Stage name (lowercase letters, digits, '-' or '_', e.g. 'dev' or 'prod')."),
-			config: opt(described(ConfigPath, "Optional relative entrypoint file (defaults to 'alchemy.run.ts').")),
+			folder: described(FolderPath, FOLDER_NOTE),
+			stage: described(StageName, STAGE_NOTE),
+			config: opt(described(ConfigPath, CONFIG_NOTE)),
 		}),
 		structuredOutputSchema: obj({
 			runId: RunId,
@@ -214,8 +234,8 @@ function deploy(here: Reference<typeof Workspace>) {
 			status: oneOf("succeeded", "failed"),
 			summary: str(),
 			changes: arr(PlannedChange),
-			outputs: described(str(), "JSON string of public stack outputs with every secret masked as '<redacted>'."),
-			secretOutputs: described(arr(str()), "Output paths whose values are secrets (hidden from agents)."),
+			outputs: described(str(), "Public outputs as JSON; each secret is the string '<redacted>'."),
+			secretOutputs: described(arr(str()), "Output paths whose values are secret."),
 			log: str(),
 			error: str(),
 		}),
@@ -256,11 +276,11 @@ function destroy(here: Reference<typeof Workspace>) {
 	return defineTool({
 		name: "destroy",
 		description:
-			"Destroys every resource in an Alchemy stack+stage using the folder's own `node_modules/.bin/alchemy`. Ordinary stacks destroy with no approval; a protected stack waits for a person's approval.",
+			"Destroys every resource of a stack and stage (a Boat API key included). An ordinary stack goes without asking; a protected one waits for a person's approval.",
 		parameters: obj({
-			folder: described(FolderPath, "Absolute path to the Alchemy project folder on this machine."),
-			stage: described(StageName, "Stage name to destroy."),
-			config: opt(described(ConfigPath, "Optional relative entrypoint file (defaults to 'alchemy.run.ts').")),
+			folder: described(FolderPath, FOLDER_NOTE),
+			stage: described(StageName, STAGE_NOTE),
+			config: opt(described(ConfigPath, CONFIG_NOTE)),
 		}),
 		structuredOutputSchema: obj({
 			runId: RunId,
@@ -307,7 +327,7 @@ function stacks(here: Reference<typeof Workspace>) {
 	return defineTool({
 		name: "stacks",
 		description:
-			"Lists currently deployed Alchemy stacks and stages, whether each is protected, its resources, its public outputs (secrets masked as '<redacted>'), and which output paths are secrets.",
+			"Lists the deployed stacks and stages: folder, protection, resources, public outputs (secrets masked as '<redacted>') and which paths are secret.",
 		parameters: obj({}),
 		structuredOutputSchema: obj({
 			stacks: arr(
@@ -316,8 +336,8 @@ function stacks(here: Reference<typeof Workspace>) {
 					stage: str(),
 					folder: str(),
 					config: str(),
-					protected: bool(),
-					outputs: str(),
+					protected: described(bool(), "Whether its deletes and replacements need a person's approval."),
+					outputs: described(str(), "Its public outputs as JSON, each secret the string '<redacted>'."),
 					secretOutputs: arr(str()),
 					resources: arr(ResourceSummary),
 				}),
@@ -394,12 +414,16 @@ function protectedGate(getSession: () => SessionId | undefined) {
 			const key = `${operation}:${check.stack}:${stage}:${changeSig}`;
 
 			if (asked !== undefined && asked.key !== key) {
-				return { block: "alchemy: the planned destructive changes changed after approval was requested." };
+				return {
+					block:
+						`alchemy: the changes planned for protected stack ${check.stack} (${stage}) are not the ones a person was asked about, ` +
+						"so nothing was changed. Run deploy again to ask about the new changes.",
+				};
 			}
 
 			const settled = asked === undefined ? undefined : await api.readSignal(RequestSettled, asked.request, context);
 			if (settled?.kind === "value") {
-				return approved(settled.value) ? undefined : { block: refusal(settled.value) };
+				return approved(settled.value) ? undefined : { block: refusal(settled.value.status) };
 			}
 
 			const gated = { conversationId: api.conversationId, callId: call.id, taskId: api.taskId };
@@ -431,7 +455,7 @@ function protectedGate(getSession: () => SessionId | undefined) {
 
 			if (asked === undefined) await api.memo<Asked>(ASKED, { request: receipt.request, key }, context);
 			if (receipt.status !== "open" && receipt.status !== "resolved") {
-				return { block: refusal({ status: receipt.status }) };
+				return { block: refusal(receipt.status) };
 			}
 			return { sleep: { signals: [RequestSettled.key(receipt.request)] } };
 		},
@@ -446,8 +470,8 @@ function isAllow(result: JsonValue | undefined): boolean {
 	return typeof result === "object" && result !== null && !Array.isArray(result) && result.allow === true;
 }
 
-function refusal({ status }: { status: string }): string {
-	return `alchemy: protected stack change was not approved (${status}).`;
+function refusal(status: string): string {
+	return `alchemy: not approved (${status}), so nothing was changed. Ask the person to approve it, or to take the stack's protection away, and try again.`;
 }
 
 async function withdraw(session: SessionId, request: RequestId, context: Context): Promise<void> {
