@@ -1,0 +1,8 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "spacewrks.interrupt",
+	"version": "0.4.0",
+	"title": "Interrupt",
+	"description": "Have Pi read your steering message now, while its script or command goes on in the background.",
+	"requires": ["pi.harness", "pi.preferences", "pi.sessions", "pi.transcript"]
+}
