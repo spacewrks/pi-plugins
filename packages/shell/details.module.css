@@ -1,0 +1,200 @@
+/* Where the scroll-to-end button sits, and the phone's session strip. The button's copy goes to the end of the actions
+ * bar above the composer (dock-end.ts); with no bar there, Pi's own stays in the transcript's last row, aligned to the
+ * composer's trailing edge and above the dock's fade. */
+
+/* Pi's own row: full width of the column, the button at its end. */
+[data-transcript] :has(> [data-transcript-to-end]) {
+	box-sizing: border-box;
+	z-index: 4;
+	inline-size: 100%;
+	max-inline-size: calc(
+		var(--semantic-dimension-size-max-width-content-medium) +
+		2 *
+		var(--semantic-dimension-space-padding-xxx-large)
+	);
+	margin-inline: auto;
+	padding-inline: var(--semantic-dimension-space-padding-large, 12px);
+	padding-block-end: var(--semantic-dimension-space-gap-small, 8px);
+}
+
+@container conversation (inline-size > 42rem) {
+	[data-transcript] :has(> [data-transcript-to-end]) {
+		padding-inline: calc(
+			var(--semantic-dimension-space-padding-xxx-large) -
+			(2 * var(--semantic-dimension-space-padding-small) + var(--semantic-dimension-size-icon) / 5)
+		);
+	}
+}
+
+[data-transcript-to-end] {
+	align-self: flex-end;
+	margin-inline: 0;
+}
+
+/* A copy in a bar is the same button, in the bar's own row: no second one in the transcript meanwhile. */
+[data-attach-drop]:has([data-shell-to-end]) [data-transcript-to-end] {
+	display: none;
+}
+
+[data-subagents-bar] > [data-shell-to-end],
+[data-interrupt-bar] > [data-shell-to-end] {
+	flex: none;
+	margin-inline-start: auto;
+}
+
+/* The bar's own summary gives way to the button rather than pushing it out. */
+[data-subagents-bar]:has([data-shell-to-end]) > [data-subagents-summary],
+[data-interrupt-bar]:has([data-shell-to-end]) > :first-child {
+	min-inline-size: 0;
+}
+
+/* One button, in the bar and in the transcript: a raised circle above the composer's fade. */
+[data-subagents-bar] > button[data-shell-to-end][data-icon-button][data-density="default"],
+[data-interrupt-bar] > button[data-shell-to-end][data-icon-button][data-density="default"],
+[data-transcript-to-end] > button[data-icon-button][data-hierarchy="secondary"][data-density="default"] {
+	inline-size: 28px;
+	block-size: 28px;
+	min-inline-size: 28px;
+	min-block-size: 28px;
+	padding: 0;
+	border-radius: 50%;
+}
+
+[data-subagents-bar] > button[data-shell-to-end][data-icon-button][data-density="default"] svg,
+[data-interrupt-bar] > button[data-shell-to-end][data-icon-button][data-density="default"] svg,
+[data-transcript-to-end] > button[data-icon-button][data-hierarchy="secondary"][data-density="default"] svg {
+	inline-size: 16px;
+	block-size: 16px;
+}
+
+@media not (forced-colors: active) {
+	[data-subagents-bar] > button[data-shell-to-end][data-icon-button][data-density="default"],
+	[data-interrupt-bar] > button[data-shell-to-end][data-icon-button][data-density="default"],
+	[data-transcript-to-end] > button[data-icon-button][data-hierarchy="secondary"][data-density="default"] {
+		background-color: var(--shell-element);
+		box-shadow: var(--shell-shadow-subtle);
+		color: var(--shell-gray12);
+	}
+}
+
+/* Figures stay on one column of digits, so a cost or a context share does not jump as it grows. */
+[data-composer-footer] [data-figure-value],
+[data-figure-detail] [data-figure-headline],
+[data-figure-detail] dd {
+	font-variant-numeric: tabular-nums;
+}
+
+[data-figure="context"] [role="meter"] > span,
+[data-figure="context"] [role="meter"] > span > span {
+	border-radius: var(--semantic-dimension-radius-full, 999px);
+}
+
+/* A figure's popover: its title and total on one line with the rows under them. */
+[data-figure-detail] section > header > * {
+	margin: 0;
+	font: inherit;
+	font-variant-numeric: tabular-nums;
+	letter-spacing: inherit;
+}
+
+[data-figure-detail] section > header > :not([data-figure-headline]) {
+	color: var(--semantic-color-text-secondary);
+}
+
+/* A phone's session strip: Chat stays pinned, the scrolling tabs keep room for their shadows, and the "+" keeps its
+ * badge. Only a phone draws it, so nothing here costs a desktop anything. */
+[data-coding-strip] {
+	padding-inline: 6px;
+}
+
+[data-coding-strip] [role="tablist"] {
+	align-items: center;
+	min-block-size: calc(var(--shell-control) + 12px);
+}
+
+[data-coding-strip] [data-coding-strip-views] {
+	padding-block: 6px;
+}
+
+[data-coding-strip] [data-coding-strip-views]:not(:empty) {
+	padding-inline: 2px;
+}
+
+/* Pi reserves twice the fade's width when it sizes a tab in a narrow strip. */
+[data-coding-strip] [data-coding-strip-views]:has(> :nth-child(2)) {
+	--fade: clamp(4px, 10cqi - 24px, var(--semantic-dimension-size-scroll-area-fade));
+}
+
+[data-coding-strip] [data-coding-chip] {
+	inline-size: 140px;
+	block-size: var(--shell-control);
+	border-radius: 6px;
+}
+
+[data-coding-strip] [role="tablist"] > [data-coding-chip]:has(+ [data-coding-strip-views]:not(:empty)) {
+	max-inline-size: max(56px, 26cqi);
+}
+
+[data-coding-strip] [data-coding-chip] > [role="tab"] {
+	min-inline-size: 0;
+	padding-inline: 12px;
+	gap: 4px;
+	border-radius: inherit;
+	font: 500 0.75rem / 1.125rem var(--shell-sans);
+}
+
+[data-coding-strip] [data-coding-chip] > [role="tab"]:not(:last-child) {
+	padding-inline-end: 4px;
+}
+
+[data-coding-strip] :is([data-coding-chip-close], [data-coding-add]) {
+	inline-size: var(--shell-control);
+	block-size: var(--shell-control);
+}
+
+[data-coding-strip] [data-coding-chip-close] > svg {
+	inline-size: 16px;
+	block-size: 16px;
+}
+
+@container (inline-size < 18rem) {
+	[data-coding-strip]:has([data-coding-strip-views]:not(:empty)) {
+		flex-wrap: wrap;
+		justify-content: flex-end;
+	}
+
+	[data-coding-strip]:has([data-coding-strip-views]:not(:empty)) [role="tablist"] {
+		flex: 1 0 100%;
+	}
+}
+
+@media not (forced-colors: active) {
+	[data-coding-strip] {
+		--edge: var(--shell-border);
+		background: var(--shell-gray2);
+	}
+
+	[data-coding-strip] [data-coding-chip]::before {
+		border: 0;
+	}
+
+	[data-coding-strip] [data-coding-chip]:not([data-active]) {
+		color: var(--shell-gray11);
+	}
+
+	[data-coding-strip]
+		[data-coding-chip]:not([data-active], :hover):has(+ [data-coding-chip]:not([data-active], :hover))::before {
+		inset-block: calc(50% - 7px);
+		border-inline-end: 0.5px solid var(--shell-gray6);
+	}
+
+	[data-coding-strip] [data-coding-chip][data-active] {
+		background: var(--shell-element);
+		box-shadow:
+			inset 0 0.5px light-dark(transparent, #ffffff17),
+			0 0.5px 1px #00000018,
+			0 0 4px -1px light-dark(#0001, #0005),
+			0 0 0 0.5px light-dark(#00000026, #000c);
+		color: var(--shell-gray12);
+	}
+}

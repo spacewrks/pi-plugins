@@ -1,0 +1,260 @@
+/* Maui's surfaces: the things that open over the page, and the faces people read there. One raised element colour, one
+ * hairline, one large corner, and menus whose rows are as tall as a control. Light and dark come from the shell's
+ * palette (theme.css), so nothing here names a colour. */
+
+/* Every popup opens and closes the same way, from the place its trigger is: Elanor's popover, its menu, and its
+ * dropdown (which draws a DropdownList's list in its own popup). */
+:is([class*="popover-module_popup"], [class*="menu-module_popup"], [class*="dropdown-module_popup"]) {
+	transform-origin: var(--transform-origin, center);
+	transition:
+		transform var(--semantic-transition-movement-popup),
+		opacity var(--semantic-transition-fade);
+}
+
+@media (prefers-reduced-motion: reduce) {
+	:is([class*="popover-module_popup"], [class*="menu-module_popup"], [class*="dropdown-module_popup"]) {
+		transition: none;
+	}
+}
+
+@media not (forced-colors: active) {
+	/* A menu's hairline goes into its padding, so a separator can reach both edges. */
+	[class*="menu-module_popup__"]:not([data-command-menu]) {
+		padding: var(--semantic-dimension-space-padding-x-small);
+		border-width: 0;
+	}
+
+	[class*="menu-module_popup__"] [class*="separator-module_root__"][data-orientation="horizontal"],
+	[class*="dropdown-list-module_separator__"] {
+		align-self: stretch;
+		inline-size: auto;
+		margin-inline: calc(-1 * var(--semantic-dimension-space-padding-x-small));
+	}
+
+	/* Search and the composer's suggestions share the menu surface. The phone's drawer keeps its own corners, safe
+	 * area, chip wrapping and touch targets. */
+	[data-command-menu][class*="search-dialog-module_popup__"],
+	[data-suggestions] {
+		border-color: transparent;
+		border-radius: var(--semantic-dimension-radius-large);
+		background: var(--shell-element);
+		box-shadow:
+			var(--shell-shadow-subtle),
+			0 8px 28px -8px #0002;
+	}
+
+	[data-command-menu] form[role="search"] {
+		padding: 8px 10px 8px 16px;
+		gap: 8px;
+		border-block-end-color: var(--shell-outline);
+	}
+
+	[data-command-menu] input {
+		letter-spacing: normal;
+		color: var(--shell-gray12);
+		caret-color: var(--shell-accent11);
+		font: 400 var(--shell-font-size-md) / var(--shell-line-height-md) var(--shell-sans);
+	}
+
+	[data-command-menu] input::placeholder {
+		color: var(--shell-gray11);
+	}
+
+	[data-command-menu] form:focus-within [class*="search-dialog-module_icon__"] {
+		color: var(--shell-accent11);
+	}
+
+	[data-command-menu] [class*="search-dialog-module_list__"] {
+		padding: 6px;
+		gap: 6px;
+	}
+
+	[data-command-menu] [data-command-group] {
+		gap: 2px;
+	}
+
+	[data-command-menu] [data-command-group] > :first-child {
+		padding: 6px 10px 4px;
+		color: var(--shell-gray11);
+		font: 500 0.75rem / 1.125rem var(--shell-sans);
+	}
+
+	[data-command-menu] [data-command-row] {
+		padding-block: 6px;
+		/* Pi reserves the row's end for its own overflow button. */
+		padding-inline-start: 10px;
+		border-radius: var(--semantic-dimension-radius-medium);
+		font: 400 var(--shell-font-size-sm) / var(--shell-line-height-sm) var(--shell-sans);
+	}
+
+	[data-command-menu] [data-key-caps] kbd {
+		border: 1px solid var(--shell-outline);
+		background: var(--shell-element);
+		color: var(--shell-gray11);
+		font: 500 0.75rem / 1.125rem var(--shell-sans);
+	}
+
+	@media (width >= 48rem) {
+		[data-command-menu] {
+			max-inline-size: 40rem;
+		}
+
+		[data-command-menu] [data-command-row] {
+			min-block-size: max(34px, var(--shell-control));
+		}
+	}
+
+	[data-command-row][data-highlighted],
+	[data-suggestions] [data-suggestion][data-highlighted]:not(:active, [data-disabled], [data-stale]) {
+		background: color-mix(in srgb, var(--shell-gray12) 7%, transparent);
+	}
+
+	/* A person or an agent named in prose: the accent's own tint, not a link's colour. */
+	[data-mention][data-chip-kind="mention"] {
+		background: color-mix(in srgb, var(--shell-accent9) 14%, transparent);
+		color: var(--shell-accent12);
+	}
+
+	/* A settings face: its groups are one inset card each, headings outside it, overlays unclipped. */
+	:is([data-things-workspace-settings], [data-things-thing-settings])
+		> [data-things-head]:not([data-settings-drawer-head]),
+	:is([data-things-workspace-settings], [data-things-thing-settings]) > ul:not(:empty),
+	:is([data-things-workspace-settings], [data-things-thing-settings]) > div > ul[class*="_rows_list"]:not(:empty) {
+		box-sizing: border-box;
+		padding: 3px;
+		border: 1px solid var(--shell-outline);
+		border-radius: var(--semantic-dimension-radius-large);
+		background: var(--shell-element);
+	}
+
+	:is([data-things-workspace-settings], [data-things-thing-settings])
+		> :is(ul:not(:empty), div > ul[class*="_rows_list"]:not(:empty))
+		> li {
+		border-block-end-color: var(--shell-border);
+	}
+
+	:is([data-things-workspace-settings], [data-things-thing-settings])
+		> [data-things-head]:not([data-settings-drawer-head]) {
+		padding: 12px 10px;
+	}
+
+	:is([data-things-workspace-settings], [data-things-thing-settings]) > h3 {
+		padding: 16px 10px 2px;
+		color: var(--shell-gray11);
+		font: 500 0.75rem / 1.125rem var(--shell-sans);
+	}
+
+	/* Who may act as an agent here: a raised card above the composer's own row, its rows a step apart. */
+	[data-coding-elevated-popup] {
+		box-sizing: border-box;
+		inline-size: max-content;
+		max-inline-size: min(440px, 92vw);
+		padding: 8px 12px;
+		overflow: visible;
+		border: 1px solid var(--shell-border);
+		border-radius: 12px;
+		background: var(--shell-element);
+		box-shadow:
+			var(--shell-shadow-subtle),
+			0 10px 30px -8px rgb(0 0 0 / 0.14);
+	}
+
+	[data-coding-elevated-popup] [data-coding-elevated-list] {
+		margin: 0;
+		padding: 0;
+		overflow: visible;
+	}
+
+	[data-coding-elevated-popup] [data-coding-elevated-row] {
+		display: flex;
+		align-items: center;
+		gap: 14px;
+		padding: 4px 2px;
+		overflow: visible;
+	}
+
+	[data-coding-elevated-popup] [class*="_rows_label"] {
+		color: var(--shell-gray12);
+		font: 500 var(--shell-font-size-sm) / var(--shell-line-height-sm) var(--shell-sans);
+	}
+
+	[data-coding-elevated-popup] [class*="_rows_description"] {
+		color: var(--shell-gray11);
+		font: 400 0.75rem / 1.125rem var(--shell-sans);
+		white-space: nowrap;
+	}
+
+	[data-coding-elevated-popup] [data-coding-elevated-take-back] {
+		block-size: var(--shell-control);
+		min-block-size: var(--shell-control);
+		padding-inline: 10px;
+		border: 1px solid var(--shell-outline);
+		border-radius: 8px;
+		background: var(--shell-element);
+		color: var(--shell-gray12);
+		font: 500 0.75rem / 1.125rem var(--shell-sans);
+		white-space: nowrap;
+	}
+
+	@media (hover: hover) {
+		[data-coding-elevated-popup] [data-coding-elevated-take-back]:hover {
+			background: var(--shell-gray3);
+		}
+	}
+
+	/* A dialog: a raised card with room to breathe inside it. */
+	[data-sheet-frame="modal"] {
+		padding: 20px;
+		border: 1px solid var(--shell-border);
+		border-radius: 16px;
+		background: var(--shell-element);
+		box-shadow:
+			var(--shell-shadow-subtle),
+			0 20px 56px -12px rgb(0 0 0 / 0.22);
+	}
+
+	[data-sheet-frame="modal"] [class*="modal-module_title__"] {
+		color: var(--shell-gray12);
+		font: 600 1rem / 1.375rem var(--shell-sans);
+		letter-spacing: -0.01em;
+	}
+
+	[data-sheet-frame="modal"] [data-sheet-close] {
+		inline-size: var(--shell-control);
+		block-size: var(--shell-control);
+		min-inline-size: var(--shell-control);
+		min-block-size: var(--shell-control);
+		border-radius: 8px;
+		color: var(--shell-gray11);
+	}
+
+	[data-sheet-frame="modal"] [data-sheet-close]:focus:not(:focus-visible) {
+		outline: none;
+		box-shadow: none;
+	}
+
+	@media (hover: hover) {
+		[data-sheet-frame="modal"] [data-sheet-close]:hover {
+			background: var(--shell-gray3);
+			color: var(--shell-gray12);
+		}
+	}
+
+	[data-sheet-frame="modal"] [data-things-share-actions] {
+		gap: 16px;
+	}
+
+	[data-sheet-frame="modal"] [data-things-share-actions] p {
+		color: var(--shell-gray11);
+		font: 400 var(--shell-font-size-sm) / var(--shell-line-height-sm) var(--shell-sans);
+	}
+
+	[data-sheet-frame="modal"] [data-things-share-actions] h3 {
+		color: var(--shell-gray12);
+		font: 500 var(--shell-font-size-sm) / var(--shell-line-height-sm) var(--shell-sans);
+	}
+
+	[data-sheet-frame="modal"] [data-things-share-actions] :is(li, [class*="separator-module_root__"]) {
+		border-color: var(--shell-border);
+	}
+}

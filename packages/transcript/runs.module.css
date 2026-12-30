@@ -1,0 +1,92 @@
+/* Consecutive settled runs folded into one line (`runs.ts`): the words, then a pill per run that opens its steps.
+   Only rows this plugin folded are hidden — every other row, another plugin's entry among them, is untouched. */
+
+[data-row-key][data-sw-run] > :not([data-sw-summary]) {
+	display: none;
+}
+
+[data-row-key][data-sw-run] {
+	padding-block: 2px;
+}
+
+[data-sw-summary] {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	inline-size: fit-content;
+	max-inline-size: 100%;
+	min-block-size: var(--semantic-dimension-size-medium, 28px);
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-primary);
+}
+
+[data-sw-summary-label] {
+	flex: 0 1 auto;
+	overflow-wrap: anywhere;
+}
+
+[data-sw-summary]::after {
+	content: "";
+	display: inline-block;
+	flex-shrink: 0;
+	inline-size: 6px;
+	block-size: 6px;
+	border-inline-end: 1.5px solid currentColor;
+	border-block-end: 1.5px solid currentColor;
+	rotate: -45deg;
+	opacity: 0;
+}
+
+[data-sw-times] {
+	display: flex;
+	min-inline-size: 0;
+	overflow-x: auto;
+	scrollbar-width: none;
+	gap: 2px;
+	font: var(--semantic-typography-ui-tertiary);
+	font-variant-numeric: tabular-nums;
+}
+
+[data-sw-time] {
+	flex: none;
+	padding: 0 6px;
+	min-block-size: var(--semantic-dimension-size-medium, 24px);
+	border: none;
+	border-radius: var(--semantic-dimension-radius-small, 4px);
+	background: transparent;
+	color: inherit;
+	font: inherit;
+	font-variant-numeric: tabular-nums;
+	cursor: pointer;
+}
+
+[data-sw-time]:is(:hover, :focus-visible) {
+	color: var(--semantic-color-text-primary);
+	background: var(--semantic-color-background-fill-ghost-neutral-hover, rgb(0 0 0 / 6%));
+}
+
+[data-sw-time]:focus-visible {
+	outline: 2px solid var(--semantic-color-focus-ring, Highlight);
+	outline-offset: -2px;
+}
+
+[data-sw-summary]:is(:hover, :focus-within) {
+	color: var(--semantic-color-text-primary);
+
+	&::after {
+		opacity: 1;
+	}
+}
+
+/* A quiet row: the times are there when the reader is. */
+@media (hover: hover) and (pointer: fine) {
+	[data-sw-summary]:not(:hover, :focus-within) [data-sw-times] {
+		opacity: 0;
+	}
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	[data-sw-summary] {
+		transition: color var(--semantic-transition-feedback, 120ms);
+	}
+}

@@ -1,0 +1,28 @@
+/* A quiet word in the corner when the browser's copy-link key copied the session's link (`copy-toast.ts`). */
+
+[data-sw-toast] {
+	position: fixed;
+	inset-block-end: 24px;
+	inset-inline-start: 50%;
+	translate: -50% 0;
+	/* Above the page's own sticky chrome, just under what opens over everything (a sheet, a player). */
+	z-index: calc(var(--semantic-number-layer-overlay, 1000) - 10);
+	padding: 6px 12px;
+	border-radius: var(--semantic-dimension-radius-medium, 8px);
+	background: var(--semantic-color-background-fill-primary, CanvasText);
+	color: var(--semantic-color-text-on-primary-fill, Canvas);
+	font: var(--semantic-typography-ui-secondary);
+	box-shadow: 0 4px 16px rgb(0 0 0 / 18%);
+	opacity: 0;
+	pointer-events: none;
+}
+
+[data-sw-toast][data-open] {
+	opacity: 1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	[data-sw-toast] {
+		transition: opacity var(--semantic-transition-fade-duration, 160ms);
+	}
+}

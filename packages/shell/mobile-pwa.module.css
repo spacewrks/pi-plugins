@@ -1,0 +1,317 @@
+/* The phone, as an app: installed or in a browser, iPhone or Android. A desktop's page is left exactly as it is, and so
+ * are the native gestures, pinch-zoom, text selection and the keyboard-free layout. pwa.ts sets what only a script can:
+ * the bar's colour, the keyboard's viewport, and the start edge's swipe. */
+
+/* The safe areas, from the browser or an installed app. A host bridge sets these inline on <html>, which wins. */
+:root {
+	--safe-area-inset-top: env(safe-area-inset-top, 0px);
+	--safe-area-inset-right: env(safe-area-inset-right, 0px);
+	--safe-area-inset-bottom: env(safe-area-inset-bottom, 0px);
+	--safe-area-inset-left: env(safe-area-inset-left, 0px);
+}
+
+/* An installed app's title bar: off the notch or the Dynamic Island, and off a landscape cutout at either side. */
+[data-frame] > header[data-standalone-phone-bar] {
+	box-sizing: border-box;
+	block-size: auto;
+	min-block-size: calc(52px + var(--safe-area-inset-top, env(safe-area-inset-top, 0px)));
+	padding-block-start: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
+	padding-inline-start: max(var(--bar-padding, 6px), var(--safe-area-inset-left, env(safe-area-inset-left, 0px)));
+	padding-inline-end: max(var(--bar-padding, 6px), var(--safe-area-inset-right, env(safe-area-inset-right, 0px)));
+}
+
+/* iOS Safari's overlaid keyboard: the page is drawn in the room the keyboard leaves, not behind it. */
+:root[data-shell-keyboard] [data-frame] {
+	block-size: var(--shell-vvh, 100dvh);
+	transform: translateY(var(--shell-vvt, 0px));
+}
+
+@media (max-width: 47.999rem) {
+	/* A phone's viewport: no sideways page scroll, while sticky positioning, the vertical scroll of the transcript and a
+	 * code block's or a table's own scroller all stay native. */
+	[data-coding-app="phone"] {
+		max-inline-size: 100%;
+		overflow-x: clip;
+	}
+
+	[data-transcript-scroller] {
+		overflow-x: clip;
+		overscroll-behavior-y: contain;
+	}
+
+	/* A landscape cutout at either side, and no scrollbar across the tabs. */
+	[data-pane-tabs] {
+		padding-inline-start: var(--safe-area-inset-left, env(safe-area-inset-left, 0px));
+		padding-inline-end: var(--safe-area-inset-right, env(safe-area-inset-right, 0px));
+		scrollbar-width: none;
+	}
+
+	[data-pane-tabs]::-webkit-scrollbar {
+		display: none;
+	}
+
+	/* A long URL or a word of inline code wraps rather than widening the chat's column. */
+	[class*="markdown-module_root"] :is(a, :not(pre) > code) {
+		overflow-wrap: anywhere;
+		word-break: break-word;
+	}
+}
+
+/* An installed app: the sideways overscroll that would go back or forward is off; vertical scrolling and a child's own
+ * horizontal scroller are untouched. */
+@media (display-mode: standalone) and (pointer: coarse) and (max-width: 47.999rem),
+	(display-mode: fullscreen) and (pointer: coarse) and (max-width: 47.999rem) {
+	html,
+	body {
+		overscroll-behavior-x: none;
+	}
+}
+
+@media (pointer: coarse) and (max-width: 47.999rem) {
+	:root[data-shell-standalone],
+	:root[data-shell-standalone] body {
+		overscroll-behavior-x: none;
+	}
+}
+
+/* A finger, on either phone: comfortable targets, icons in proportion, and a composer that keeps its room while the
+ * keyboard is up. */
+@media (pointer: coarse) {
+	:root:root {
+		--shell-composer-button: 36px;
+		--shell-composer-inset: 8px;
+		--shell-composer-icon: 22px;
+		--shell-composer-stop-mark: 13px;
+		--shell-composer-stop-radius: 3px;
+	}
+
+	/* No grey flash and no double-tap zoom on a control; pinch-zoom on the page and the transcript stays. */
+	:is(button, a, summary, [role="button"], [role="tab"], [role="menuitem"], [role="option"]) {
+		-webkit-tap-highlight-color: transparent;
+		touch-action: manipulation;
+	}
+
+	/* ☰ in its 48px box, the icon in proportion. */
+	[data-frame] > header[data-title-bar] [data-coding-rail-open] > svg {
+		inline-size: 23px;
+		block-size: 23px;
+	}
+
+	/* The drawer's foot (Home, Archived, Inbox, Things, Settings): a finger's targets, and the pixel mark a step smaller. */
+	[data-coding-rail-foot] :is(a, button) {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		min-inline-size: 36px;
+		min-block-size: 36px;
+	}
+
+	/* biome-ignore lint/style/noDescendingSpecificity: another part: these icons are the drawer foot's, not ☰'s in the bar above. */
+	[data-coding-rail-foot] :is(a, button) svg {
+		inline-size: 22px;
+		block-size: 22px;
+	}
+
+	/* biome-ignore lint/style/noDescendingSpecificity: another part: the pixel mark of the foot, not ☰ in the bar. */
+	[data-coding-rail-foot] [data-coding-pi-mark] > svg {
+		inline-size: 20px;
+		block-size: 20px;
+	}
+
+	/* The composer's footer: the model, the place, the figures and Share on one centre line, each a finger's target. */
+	[data-composer-footer],
+	[data-composer-footer] > *,
+	[data-composer-footer] :has(> [data-figure]) {
+		align-items: center;
+	}
+
+	[data-composer-footer] :is(button, a) {
+		display: inline-flex;
+		align-items: center;
+		min-block-size: 36px;
+	}
+
+	/* biome-ignore lint/style/noDescendingSpecificity: another part: the model picker's chevron, not ☰ in the bar. */
+	[data-composer-footer] [data-providers-model-trigger] svg {
+		inline-size: 15px;
+		block-size: 15px;
+	}
+
+	[data-composer-footer] [data-sessions-location] {
+		justify-content: center;
+		min-inline-size: 36px;
+		min-block-size: 36px;
+	}
+
+	/* What runs in the background, and a steer's interrupt: a finger's target that keeps its own words. */
+	[data-composer] [data-interrupt-mode] {
+		min-block-size: 36px;
+	}
+
+	/* spacewrks.interrupt's raised hand, beside Send while a steer waits: Send's own box, so nothing shifts. */
+	[data-composer] [data-interrupt] {
+		min-inline-size: var(--shell-composer-button, 36px);
+		min-block-size: var(--shell-composer-button, 36px);
+	}
+
+	[data-main-foot] [data-interrupt-bar] :is(button, [role="button"]),
+	[data-main-foot] [data-subagents-bar] [data-subagents-summary],
+	[data-main-foot] :is([data-coding-elevated], [data-shell-dock-action], [data-maui-dock-action]) {
+		min-block-size: 32px;
+		padding-inline: 12px;
+	}
+
+	/* A truncated message's "Show more" is easier to hit. */
+	[data-transcript-user] button:not([data-icon-button]) {
+		min-block-size: 32px;
+		padding-block: 4px;
+	}
+
+	/* A drawer or a sheet opened by tap takes the focus without drawing a ring around the whole viewport; the controls
+	 * inside keep theirs. */
+	:is([role="dialog"], [data-coding-sidebar]):focus:not(:focus-visible) {
+		outline: none;
+	}
+}
+
+/* The composer's gutter on a phone: one 16px inset all round, the dock alone owning the bottom safe area. */
+@media (pointer: coarse) and (max-width: 47.999rem) {
+	:root[data-shell-keyboard] [data-frame]:has([data-main-foot]) {
+		/* Elanor's viewport minimum would otherwise win over the visual viewport. */
+		min-block-size: 0;
+	}
+
+	[data-coding-app="phone"] {
+		--shell-dock-gap: var(--semantic-dimension-space-padding-x-large, 16px);
+	}
+
+	:root[data-shell-keyboard] [data-coding-app="phone"] [data-main-foot] {
+		padding-block-end: 0;
+	}
+
+	:root[data-shell-keyboard]
+		[data-coding-app="phone"]
+		[data-main-foot]:has([data-composer-field]:focus-within)
+		[data-composer-footer],
+	:root[data-shell-keyboard]
+		[data-coding-app="phone"]
+		[data-main-foot]:has([data-composer-field]:focus-within)
+		[data-coding-here-share]:has([data-coding-here-glyph="share"]:only-child) {
+		display: none;
+	}
+
+	/* A chat already open when the keyboard came up has no taller baseline for Pi's own keyboard test: the visual
+	 * viewport leaves out the home indicator, so nothing is reserved for it or for the footer. */
+	[data-coding-app="phone"] :has(> [data-coding-hosted] [data-main-foot]) {
+		padding-block-end: 0;
+	}
+
+	[data-coding-app="phone"] :has(> [data-main-foot]) {
+		padding-left: calc(var(--shell-dock-gap) + var(--safe-area-inset-left, 0px));
+		padding-right: calc(var(--shell-dock-gap) + var(--safe-area-inset-right, 0px));
+	}
+
+	[data-coding-app="phone"] [data-coding-hosted] :has(> [data-main-foot]) {
+		padding-inline: 0;
+	}
+
+	/* biome-ignore lint/style/noDescendingSpecificity: another part: the foot itself, not the ancestor the more specific rules above pad. */
+	[data-coding-app="phone"] [data-main-foot] {
+		--dock-room: calc(var(--shell-dock-gap) + var(--safe-area-inset-bottom, 0px));
+
+		padding-block-end: var(--safe-area-inset-bottom, 0px);
+	}
+
+	[data-coding-app="phone"] [data-main-foot]:has([data-keyboard-up]) {
+		padding-block-end: 0;
+	}
+
+	[data-coding-app="phone"] [data-main-foot] > [data-composer] {
+		padding-block: var(--shell-dock-gap);
+	}
+
+	/* Both nested hosted scrollers clip the composer's outer stroke at their start edge: give it room to paint without
+	 * moving the column or changing its width. */
+	[data-coding-app="phone"] [data-coding-hosted-view]:has([data-main-foot]),
+	[data-coding-app="phone"] [data-coding-hosted]:has([data-main-foot]) {
+		margin-inline-start: -4px;
+		padding-inline-start: 4px;
+	}
+
+	/* The field wraps: the draft takes a line of its own, and Attach and Send stand at its end, bottom right. The marks
+	 * the transcript half of the reskin puts on a draft's chips are read here (spacewrks.transcript's data-sw-attachments
+	 * and data-maui-line-break, and Maui's own names too); without that half they are simply absent. */
+	[data-coding-app="phone"] [data-main-foot] [data-composer-field] {
+		flex-flow: row wrap;
+		align-items: flex-end;
+		gap: 2px;
+		padding: 5px;
+		border-radius: 24px;
+	}
+
+	[data-coding-app="phone"] [data-main-foot] [data-composer-field] > :has([data-composer-attach]) {
+		flex: none;
+		gap: 6px;
+		margin-inline-start: auto;
+	}
+
+	[data-coding-app="phone"] [data-main-foot] [data-composer-field] [data-composer-attach] {
+		margin: 0;
+	}
+
+	[data-coding-app="phone"] [data-main-foot] [data-composer-field] > [role="presentation"] {
+		flex: 1 1 max-content;
+		min-inline-size: 0;
+		max-block-size: max(3lh, calc(var(--shell-vvh, 100dvh) / 3));
+		margin: 0;
+	}
+
+	[data-coding-app="phone"]
+		[data-main-foot]
+		[data-composer-field]:has([data-sw-attachments="draft"], [data-maui-attachments="draft"])
+		> [role="presentation"] {
+		max-block-size: clamp(2lh, calc((var(--shell-vvh, 100dvh) - var(--safe-area-inset-top, 0px)) / 2 - 150px), 10lh);
+	}
+
+	[data-coding-app="phone"]
+		[data-main-foot]
+		[data-composer-field]:has([data-maui-line-break])
+		> [role="presentation"] {
+		flex-basis: 100%;
+	}
+
+	[data-coding-app="phone"] [data-main-foot] [data-composer-field] [data-message] {
+		padding-block: 7px;
+		padding-inline: 10px;
+		text-align: start;
+		--shell-text-inset: 7px;
+	}
+
+	[data-coding-app="phone"]
+		[data-main-foot]
+		[data-composer-field]
+		[data-message][data-empty]:not([data-composing])::before {
+		inset-inline: 10px;
+	}
+
+	[data-coding-app="phone"] [data-main-foot] [data-composer-field] > [data-sw-attachments="draft"],
+	[data-coding-app="phone"] [data-main-foot] [data-composer-field] > [data-maui-attachments="draft"] {
+		order: -2;
+		flex-basis: 100%;
+		margin: 0;
+	}
+}
+
+/* An installed phone app: the transcript takes the same 16px gutter as its dock, so a message, a card and a picture share
+ * the composer's keylines. */
+@media (pointer: coarse) and (max-width: 47.999rem) {
+	:root[data-shell-standalone] [data-coding-app="phone"] [data-transcript-scroller] > [data-selectable] {
+		padding-left: calc(var(--shell-dock-gap) + var(--safe-area-inset-left, 0px));
+		padding-right: calc(var(--shell-dock-gap) + var(--safe-area-inset-right, 0px));
+		--transcript-column-padding: var(--shell-dock-gap);
+	}
+
+	:root[data-shell-standalone] [data-coding-app="phone"] [data-coding-hosted] [data-chief-list] > * > * {
+		--transcript-column-padding: 0px;
+	}
+}

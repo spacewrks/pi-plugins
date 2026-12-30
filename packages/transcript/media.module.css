@@ -1,0 +1,212 @@
+/* A message's files as pictures above its words (`media.tsx`), the tray of the draft's files (`attachments.tsx`), and
+   the player a movie opens in. Pi's own colors throughout, so this looks native with a theme plugin and without one; the
+   sizes are this plugin's, named `--sw-transcript-*` so nothing else's theme has to know them. */
+
+:root {
+	--sw-transcript-thumb-inline: 11rem;
+	--sw-transcript-thumb-block: 6rem;
+	--sw-transcript-draft-thumb-inline: 80px;
+	--sw-transcript-draft-thumb-block: 64px;
+}
+
+/* The player a movie opens in: the browser's own dialog, above everything. */
+[data-sw-player] {
+	padding: 0;
+	border: 0;
+	overflow: hidden;
+	border-radius: 12px;
+	background: var(--semantic-color-background-canvas, Canvas);
+	box-shadow: 0 8px 32px rgb(0 0 0 / 24%);
+
+	&::backdrop {
+		background: rgb(0 0 0 / 60%);
+	}
+
+	& video {
+		display: block;
+		max-inline-size: 90vw;
+		max-block-size: 85vh;
+	}
+
+	& button {
+		position: absolute;
+		top: 10px;
+		right: 10px;
+		inline-size: 28px;
+		block-size: 28px;
+		cursor: pointer;
+		background: rgb(0 0 0 / 60%);
+		color: white;
+		border: 0;
+		border-radius: 50%;
+		font-size: 18px;
+	}
+}
+
+/* One row of thumbnails, above the paragraph the attachments were said in. */
+[data-sw-attachments] {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	margin-block-end: 8px;
+}
+
+/* A tray with nothing in it shows nothing. A sent tray holds its thumbnails itself; a draft's holds a photo box per
+   file (its thumbnails are inside those), so both of its own kinds of child count. */
+:is([data-sw-attachments="sent"], [data-sw-attachments="draft"]):not(:has(> button, > [data-sw-photo])) {
+	display: none;
+}
+
+[data-sw-attachments="sent"] > button,
+[data-sw-photo] > button:first-child {
+	appearance: none;
+	padding: 0;
+	border: 0;
+	inline-size: var(--sw-transcript-thumb-inline);
+	max-inline-size: 100%;
+	block-size: var(--sw-transcript-thumb-block);
+	cursor: pointer;
+	border-radius: var(--semantic-dimension-radius-medium, 8px);
+	background-color: var(--semantic-color-background-fill-secondary, Canvas);
+	background-image: var(--sw-transcript-preview, none);
+	background-position: center;
+	background-size: contain;
+	background-repeat: no-repeat;
+	box-shadow: inset 0 0 0 1px var(--semantic-color-border-edge, rgb(0 0 0 / 12%));
+
+	&:is(:hover, :focus-visible) {
+		box-shadow: inset 0 0 0 1px var(--semantic-color-border-secondary, rgb(0 0 0 / 32%));
+	}
+
+	&:focus-visible {
+		outline: 2px solid var(--semantic-color-focus-ring, Highlight);
+		outline-offset: 2px;
+	}
+}
+
+/* The draft's tray: the first thing in the composer's field, scrolling sideways on a phone. */
+[data-sw-attachments="draft"] {
+	order: -1;
+	flex-wrap: nowrap;
+	overflow-x: auto;
+	scrollbar-width: none;
+	padding: 4px 6px;
+	margin: 0 0 -6px;
+}
+
+[data-sw-photo] {
+	position: relative;
+	flex: none;
+
+	& > button:first-child {
+		display: block;
+		inline-size: var(--sw-transcript-draft-thumb-inline);
+		block-size: var(--sw-transcript-draft-thumb-block);
+		border-radius: 10px;
+	}
+
+	& > button:last-child {
+		position: absolute;
+		top: 2px;
+		right: 2px;
+		display: grid;
+		place-items: center;
+		inline-size: 18px;
+		block-size: 18px;
+		padding: 0;
+		border: none;
+		border-radius: 50%;
+		color: var(--semantic-color-text-primary, CanvasText);
+		background: var(--semantic-color-background-fill-secondary, Canvas);
+		box-shadow: 0 0 0 1px var(--semantic-color-border-edge, rgb(0 0 0 / 12%));
+		font: 15px / 1 var(--semantic-typography-ui-primary-font-family, system-ui);
+		cursor: pointer;
+
+		&:hover {
+			background: var(--semantic-color-background-fill-ghost-neutral-hover, rgb(0 0 0 / 8%));
+		}
+	}
+}
+
+/* The mention keeps its place in the words and says which attachment it is: its own look is put aside, not its
+   button, its press or the text a copy takes from it. */
+:is([data-chip-id], button[data-mention-open])[data-sw-attached] {
+	& > * {
+		position: absolute;
+		inline-size: 1px;
+		block-size: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		pointer-events: none;
+	}
+
+	&::before {
+		content: attr(data-sw-attached);
+		display: inline-block;
+		padding: 0 5px;
+		white-space: nowrap;
+		border-radius: 4px;
+		background: var(--semantic-color-background-fill-ghost-neutral-hover, rgb(0 0 0 / 6%));
+		color: var(--semantic-color-text-secondary);
+		font: var(--semantic-typography-ui-secondary);
+		vertical-align: baseline;
+	}
+}
+
+[data-sw-attachments] button[data-name] {
+	position: relative;
+	overflow: hidden;
+	color: var(--semantic-color-text-secondary);
+
+	&:not([data-sw-preview])::before {
+		content: attr(data-name);
+		display: -webkit-box;
+		-webkit-line-clamp: 2;
+		-webkit-box-orient: vertical;
+		overflow: hidden;
+		overflow-wrap: anywhere;
+		text-align: center;
+		font: var(--semantic-typography-ui-secondary);
+		font-size: 11px;
+		line-height: 14px;
+		margin-inline: 6px;
+	}
+
+	& > video {
+		position: absolute;
+		inset: 0;
+		inline-size: 100%;
+		block-size: 100%;
+		object-fit: contain;
+		pointer-events: none;
+	}
+
+	&[data-sw-preview="video"]::before {
+		content: "▶";
+		position: absolute;
+		z-index: 1;
+		top: 50%;
+		left: 50%;
+		translate: -50% -50%;
+		border-radius: 50%;
+		background: rgb(0 0 0 / 60%);
+		color: white;
+		inline-size: 24px;
+		font: 11px / 24px var(--semantic-typography-ui-primary-font-family, system-ui);
+		text-align: center;
+	}
+}
+
+[data-sw-attachments] [data-number]::after {
+	content: attr(data-number);
+	position: absolute;
+	bottom: 4px;
+	left: 4px;
+	background: rgb(0 0 0 / 60%);
+	color: white;
+	font: 500 10px / 15px var(--semantic-typography-ui-primary-font-family, system-ui);
+	min-inline-size: 15px;
+	text-align: center;
+	border-radius: 4px;
+	pointer-events: none;
+}

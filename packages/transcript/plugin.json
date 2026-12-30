@@ -1,0 +1,8 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "spacewrks.transcript",
+	"version": "0.1.0",
+	"title": "Transcript",
+	"description": "Inline media previews, an attachment tray, a live thought preview, grouped runs, a working indicator and transcript polish.",
+	"requires": ["pi.environments", "pi.files", "pi.harness", "pi.sessions", "pi.transcript"]
+}

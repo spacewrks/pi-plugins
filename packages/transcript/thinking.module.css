@@ -1,0 +1,48 @@
+/* Pi's working mark, drawn as a bounded game of Life (`thinking.ts`): nine dots of box shadow on the mark's own
+   single dot, in the comet's three lights. The mark keeps its box, so it sits as cleanly in a chip (spacewrks.interrupt's
+   jobs bar) as in a transcript line. */
+
+:root {
+	--sw-transcript-life-coral: #e48a7a;
+	--sw-transcript-life-blue: #4f8eb3;
+	--sw-transcript-life-gold: #eab65d;
+	/* Half the gap between two cells' centers: three cells and two gaps fill the mark's box. */
+	--sw-transcript-life-step: calc(var(--semantic-dimension-size-x-small, 16px) * 0.247);
+	--sw-transcript-life-dot: calc(var(--semantic-dimension-size-x-small, 16px) * 0.156);
+}
+
+/* The three lights follow the appearance, where the browser can say it in one place. */
+@supports (color: light-dark(white, black)) {
+	:root {
+		--sw-transcript-life-coral: light-dark(#e48a7a, #f08f88);
+		--sw-transcript-life-blue: light-dark(#4f8eb3, #78b5d4);
+		--sw-transcript-life-gold: light-dark(#eab65d, #f1be58);
+	}
+}
+
+@media not (forced-colors: active) {
+	[data-working][aria-hidden="true"][data-sw-life] {
+		position: relative;
+		background: none;
+		animation: none;
+	}
+
+	[data-working][aria-hidden="true"][data-sw-life]::before {
+		content: "";
+		position: absolute;
+		inset: 0;
+		margin: auto;
+		inline-size: var(--sw-transcript-life-dot);
+		block-size: var(--sw-transcript-life-dot);
+		border-radius: 50%;
+		pointer-events: none;
+		box-shadow: var(--sw-transcript-life-frame);
+		transition: box-shadow 160ms cubic-bezier(0.2, 0.8, 0, 1);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	[data-working][data-sw-life]::before {
+		transition: none;
+	}
+}

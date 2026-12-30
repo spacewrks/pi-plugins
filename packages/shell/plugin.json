@@ -1,0 +1,8 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "spacewrks.shell",
+	"version": "0.1.0",
+	"title": "Shell",
+	"description": "A cool light and dark theme (teal, violet), with the sidebar and title bar in one frame around a content card, an Apps panel and pinned apps, chats dragged into your order and marked unread, and a phone app's dock, keyboard and safe areas.",
+	"requires": ["pi.chrome", "pi.coding", "pi.layout", "pi.sessions", "pi.transcript"]
+}

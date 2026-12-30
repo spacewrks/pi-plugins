@@ -1,0 +1,44 @@
+{
+	"name": "@spacewrks/transcript",
+	"version": "0.1.0",
+	"description": "Inline media previews, an attachment tray, a live thought preview, grouped runs, a working indicator and transcript polish.",
+	"keywords": [
+		"pi-roam-plugin"
+	],
+	"license": "MIT",
+	"type": "module",
+	"engines": {
+		"node": ">=26.15.1"
+	},
+	"peerDependencies": {
+		"@earendil-works/pi-roam": "^1.12.0"
+	},
+	"devDependencies": {
+		"@earendil-works/pi-roam": "1.12.0",
+		"@biomejs/biome": "2.3.5",
+		"@testing-library/dom": "10.4.2",
+		"@types/node": "22.19.19",
+		"typescript": "7.1.1-rc"
+	},
+	"scripts": {
+		"format": "biome check --write .",
+		"check": "tsc -p . && biome check --error-on-warnings . && pi-roam plugin check .",
+		"test": "node --disable-warning=ExperimentalWarning --import @earendil-works/pi-roam/v1/testing/register --test --test-timeout=120000 test/thought.test.ts test/runs.test.ts test/agent-marks.test.ts test/agent-message.test.ts test/media.test.ts test/thinking.test.ts"
+	},
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/spacewrks/pi-plugins.git",
+		"directory": "packages/transcript"
+	},
+	"publishConfig": {
+		"access": "public"
+	},
+	"files": [
+		"*.ts",
+		"*.tsx",
+		"*.css",
+		"plugin.json",
+		"CHANGELOG.md",
+		"THIRD-PARTY-NOTICES.md"
+	]
+}

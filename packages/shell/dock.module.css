@@ -1,0 +1,392 @@
+/* The composer's dock: the fade above it, the actions bar it grew (the subagents' summary, what runs in the background,
+ * an elevated agent's row, a plugin's own chip), and the notices above them. Only looks: the parts are Pi's own and
+ * spacewrks.interrupt's, found by the data attributes they put there. */
+
+/* The fade above the composer is always drawn, whether or not an actions bar is there, and the composer stands above it
+ * so its own top border and shadow are never clipped. */
+[data-main-foot]::before {
+	position: absolute;
+	z-index: 3;
+	inset-block-end: calc(100% - var(--shell-dock-fade-inset, 0px));
+	inset-inline: calc(-1 * var(--transcript-column-padding, 0px));
+	block-size: var(--shell-dock-fade-height, var(--semantic-dimension-space-padding-xxx-large, 40px));
+	background-color: var(--semantic-color-background-canvas);
+	mask-image: linear-gradient(transparent, rgb(0 0 0 / 0.2) 45%, rgb(0 0 0 / 0.55) 80%, #000);
+
+	content: "";
+	pointer-events: none;
+}
+
+/* A bar above the composer takes room of its own: the fade rises over it. */
+[data-main-foot]:has(
+		[data-subagents-bar],
+		[data-interrupt-bar],
+		[data-coding-elevated],
+		[data-coding-here-part]
+	)::before {
+	--shell-dock-fade-height: calc(
+		var(--semantic-dimension-size-small) +
+		var(--semantic-dimension-space-gap-small) +
+		var(--semantic-dimension-space-padding-xxx-large, 40px)
+	);
+}
+
+/* Where a bar's chips stand, the fade is solid sooner: they must not read through it. */
+[data-main-foot]:has([data-subagents-bar], [data-interrupt-bar])::before {
+	mask-image: linear-gradient(transparent, #000 48%);
+}
+
+[data-main-foot] > :has([data-coding-here], [data-subagents-bar])::before {
+	content: none;
+}
+
+[data-main-foot] > [data-composer] {
+	position: relative;
+	z-index: 4;
+}
+
+/* The transcript keeps room at its end, so the newest line never sits inside the fade. */
+[data-transcript-scroller] > [data-selectable] {
+	padding-block-end: calc(
+		var(--transcript-dock-overlap, 0px) +
+		var(--semantic-dimension-space-padding-xxx-large, 40px)
+	);
+}
+
+/* A file dragged over the session: the scrim lies over the whole pane, the fade and the actions bar included. */
+[data-attach-drop-scrim] {
+	z-index: 50;
+	--semantic-color-border-information: var(--shell-accent9);
+	--semantic-color-background-fill-secondary-information: color-mix(
+		in srgb,
+		var(--shell-accent9) 12%,
+		var(--shell-panel)
+	);
+}
+
+:has(> [data-attach-drop-scrim][data-shown]) [data-main-foot]::before {
+	opacity: 0;
+}
+
+/* A slot holding nothing but a portal's anchor has no visible content; an empty row would still cost a gap and a margin,
+ * lifting the footer away from the composer's own trigger. A real chip keeps its row. */
+[data-main-foot] [data-composer-below]:not(:has(> * > :not([data-tk-quote-anchor], [hidden]))) {
+	display: none;
+}
+
+/* The lone Share trigger stays beside the footer's figures. */
+[data-main-foot]:has([data-composer-footer]:not(:empty)):not(
+		:has([data-composer-below] > * > :not([data-tk-quote-anchor], [hidden]), [data-keyboard-up])
+	):has([data-coding-here-share] [data-coding-here-glyph="share"]:only-child) {
+	--shell-share-size: 24px;
+}
+
+[data-main-foot]:has([data-composer-footer]:not(:empty)):not(
+		:has([data-composer-below] > * > :not([data-tk-quote-anchor], [hidden]), [data-keyboard-up])
+	):has([data-coding-here-share] [data-coding-here-glyph="share"]:only-child):not(
+		:has([data-subagents-bar], [data-interrupt-bar], [data-coding-elevated])
+	) {
+	--shell-dock-fade-inset: var(--semantic-dimension-space-padding-small);
+}
+
+[data-main-foot]:has([data-composer-footer]:not(:empty)):not(
+		:has([data-composer-below] > * > :not([data-tk-quote-anchor], [hidden]), [data-keyboard-up])
+	):has([data-coding-here-share] [data-coding-here-glyph="share"]:only-child):not(
+		:has([data-subagents-bar], [data-interrupt-bar], [data-coding-elevated])
+	)
+	[data-composer] {
+	padding-block-start: var(--shell-dock-gap, var(--semantic-dimension-space-padding-small));
+}
+
+[data-main-foot]:has([data-composer-footer]:not(:empty)):not(
+		:has([data-composer-below] > * > :not([data-tk-quote-anchor], [hidden]), [data-keyboard-up])
+	):has([data-coding-here-share] [data-coding-here-glyph="share"]:only-child)
+	> :has(> [data-coding-here-share]) {
+	display: contents;
+}
+
+[data-main-foot]:has([data-composer-footer]:not(:empty)):not(
+		:has([data-composer-below] > * > :not([data-tk-quote-anchor], [hidden]), [data-keyboard-up])
+	):has([data-coding-here-share] [data-coding-here-glyph="share"]:only-child)
+	> :has(> [data-coding-here-share])
+	> :has([data-subagents-bar]) {
+	position: absolute;
+	inset-block-end: calc(100% + var(--semantic-dimension-space-gap-small));
+	inset-inline: 0;
+	z-index: 4;
+	margin-inline-end: 0;
+	pointer-events: none;
+}
+
+[data-main-foot]:has([data-composer-footer]:not(:empty)):not(
+		:has([data-composer-below] > * > :not([data-tk-quote-anchor], [hidden]), [data-keyboard-up])
+	):has([data-coding-here-share] [data-coding-here-glyph="share"]:only-child)
+	> :has(> [data-coding-here-share])
+	> :has([data-subagents-bar])
+	[data-subagents-bar] {
+	pointer-events: none;
+}
+
+[data-main-foot]:has([data-composer-footer]:not(:empty)):not(
+		:has([data-composer-below] > * > :not([data-tk-quote-anchor], [hidden]), [data-keyboard-up])
+	):has([data-coding-here-share] [data-coding-here-glyph="share"]:only-child)
+	> :has(> [data-coding-here-share])
+	> :has([data-subagents-bar])
+	[data-subagents-bar]
+	> * {
+	pointer-events: auto;
+}
+
+[data-main-foot]:has([data-composer-footer]:not(:empty)):not(
+		:has([data-composer-below] > * > :not([data-tk-quote-anchor], [hidden]), [data-keyboard-up])
+	):has([data-coding-here-share] [data-coding-here-glyph="share"]:only-child)
+	> :has(> [data-coding-here-share])
+	> [data-coding-elevated] {
+	position: absolute;
+	inset-block-end: calc(100% + var(--semantic-dimension-space-gap-small));
+	inset-inline-end: 0;
+	z-index: 4;
+}
+
+[data-main-foot]:has([data-composer-footer]:not(:empty)):not(
+		:has([data-composer-below] > * > :not([data-tk-quote-anchor], [hidden]), [data-keyboard-up])
+	):has([data-coding-here-share] [data-coding-here-glyph="share"]:only-child)
+	[data-composer-footer] {
+	padding-inline-end: calc(var(--shell-share-size) + 4px);
+}
+
+[data-main-foot]:has([data-composer-footer]:not(:empty)):not(
+		:has([data-composer-below] > * > :not([data-tk-quote-anchor], [hidden]), [data-keyboard-up])
+	):has([data-coding-here-share] [data-coding-here-glyph="share"]:only-child)
+	[data-coding-here-share] {
+	position: absolute;
+	inset-block-end: max(
+		var(--dock-room, 16px),
+		calc(
+			var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)) +
+			var(--semantic-dimension-space-padding-small)
+		)
+	);
+	inset-inline: auto calc(-6px - 2px * var(--transcript-composer-hang, 0));
+	z-index: 5;
+	justify-content: center;
+	inline-size: var(--shell-share-size);
+	block-size: var(--shell-share-size);
+	margin: 0;
+	padding: 0;
+	border-radius: var(--semantic-dimension-radius-small);
+	--chip-fill: transparent;
+}
+
+[data-main-foot]:has([data-composer-footer]:not(:empty)):not(
+		:has([data-composer-below] > * > :not([data-tk-quote-anchor], [hidden]), [data-keyboard-up])
+	):has([data-coding-here-share] [data-coding-here-glyph="share"]:only-child)
+	[data-coding-here-share]
+	[data-coding-here-glyph="share"] {
+	inline-size: 14px;
+	block-size: 15px;
+	color: var(--shell-gray11);
+}
+
+@media (pointer: coarse) {
+	[data-main-foot][data-main-foot]:has([data-coding-here-share]) {
+		--shell-share-size: 36px;
+	}
+}
+
+/* On a phone the lone Share trigger stays inside the dock's own bounds, so the composer never overflows sideways, and it
+ * goes with the footer while the keyboard is up. */
+@media (max-width: 47.999rem), (pointer: coarse) {
+	/* biome-ignore lint/style/noDescendingSpecificity: another part: this rule's subject is the composer's footer, not the foot the more specific rules above style. */
+	[data-main-foot] [data-composer-footer] {
+		min-inline-size: 0;
+		max-inline-size: 100%;
+	}
+
+	[data-main-foot]:has([data-composer-footer]:not(:empty)):not(
+			:has([data-composer-below] > * > :not([data-tk-quote-anchor], [hidden]), [data-keyboard-up])
+		):has([data-coding-here-share] [data-coding-here-glyph="share"]:only-child) {
+		--shell-share-size: 36px;
+	}
+
+	[data-main-foot]:has([data-composer-footer]:not(:empty)):not(
+			:has([data-composer-below] > * > :not([data-tk-quote-anchor], [hidden]), [data-keyboard-up])
+		):has([data-coding-here-share] [data-coding-here-glyph="share"]:only-child)
+		[data-coding-here-share] {
+		inset-inline-end: 0;
+	}
+
+	[data-main-foot]:has([data-composer-footer]:not(:empty)):not(
+			:has([data-composer-below] > * > :not([data-tk-quote-anchor], [hidden]), [data-keyboard-up])
+		):has([data-coding-here-share] [data-coding-here-glyph="share"]:only-child)
+		[data-composer-footer] {
+		padding-inline-end: calc(var(--shell-share-size) + 4px);
+	}
+}
+
+@media (pointer: coarse) and (not (any-pointer: fine)) {
+	[data-main-foot]:has([data-composer][data-keyboard-up] [data-composer-field]:focus-within)
+		[data-coding-here-share]:has([data-coding-here-glyph="share"]:only-child) {
+		display: none;
+	}
+}
+
+/* The triggers of the actions bar above the composer: the subagents' summary, what runs in the background, an elevated
+ * agent's row, and any plugin's control that opts in with data-shell-dock-action (Maui's name, data-maui-dock-action,
+ * is honoured too). One height, one row of 16px icons, one raised surface. */
+[data-main-foot] [data-subagents-bar] [data-subagents-summary],
+[data-main-foot] [data-interrupt-bar] :is(button, [role="button"]),
+[data-main-foot] :is([data-coding-elevated], [data-shell-dock-action], [data-maui-dock-action]),
+[data-main-foot] [data-coding-here-share]:not(:has([data-coding-here-glyph="share"]:only-child)) {
+	box-sizing: border-box;
+	align-items: center;
+	justify-content: center;
+	block-size: 28px;
+	min-block-size: 28px;
+	padding-inline: 10px;
+	padding-block: 0;
+	gap: 5px;
+	border-radius: 9999px;
+	color: var(--shell-gray11);
+	font: 500 0.75rem / 1.125rem var(--shell-sans);
+	font-variant-numeric: tabular-nums;
+	transition:
+		background-color 120ms ease,
+		color 120ms ease;
+}
+
+[data-main-foot]
+	:is(
+		[data-coding-elevated],
+		[data-shell-dock-action],
+		[data-maui-dock-action],
+		[data-interrupt-bar] :is(button, [role="button"]),
+		[data-coding-here-share]:not(:has([data-coding-here-glyph="share"]:only-child))
+	)
+	svg {
+	flex-shrink: 0;
+	inline-size: 16px;
+	block-size: 16px;
+}
+
+[data-main-foot]
+	:is(
+		[data-coding-elevated],
+		[data-shell-dock-action],
+		[data-maui-dock-action],
+		[data-coding-here-share]:not(:has([data-coding-here-glyph="share"]:only-child))
+	)
+	:is([class*="chip-module_icon__"], [data-coding-here-glyph]) {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	flex-shrink: 0;
+	inline-size: 16px;
+	block-size: 16px;
+}
+
+/* biome-ignore lint/style/noDescendingSpecificity: another part: this rule's subject is the row around the share trigger, not the foot the more specific rules above style. */
+[data-main-foot] > :has(> [data-coding-here-share]) {
+	gap: 6px;
+	align-items: center;
+}
+
+@media not (forced-colors: active) {
+	[data-main-foot] [data-subagents-bar] [data-subagents-summary],
+	[data-main-foot] [data-interrupt-bar] :is(button, [role="button"]),
+	[data-main-foot] :is([data-coding-elevated], [data-shell-dock-action], [data-maui-dock-action]),
+	[data-main-foot] [data-coding-here-share]:not(:has([data-coding-here-glyph="share"]:only-child)) {
+		--chip-fill: var(--shell-element);
+		--chip-fill-hover: color-mix(in srgb, var(--shell-gray12) 4%, var(--shell-element));
+		--chip-fill-active: color-mix(in srgb, var(--shell-gray12) 8%, var(--shell-element));
+		--chip-edge: transparent;
+		--button-fill: var(--shell-element);
+		--button-fill-hover: color-mix(in srgb, var(--shell-gray12) 4%, var(--shell-element));
+		--button-fill-active: color-mix(in srgb, var(--shell-gray12) 8%, var(--shell-element));
+
+		border-color: transparent;
+		background: var(--shell-element);
+		box-shadow: var(--shell-shadow-subtle);
+	}
+
+	[data-main-foot]
+		:is(
+			[data-coding-elevated],
+			[data-shell-dock-action],
+			[data-maui-dock-action],
+			[data-interrupt-bar] :is(button, [role="button"]),
+			[data-coding-here-share]:not(:has([data-coding-here-glyph="share"]:only-child))
+		):is(:hover, :active) {
+		color: var(--shell-gray12);
+	}
+}
+
+/* What Pi says above the composer (a warning, a failure): Maui's quiet banners, not a full-width bar of colour. */
+@media not (forced-colors: active) {
+	[class*="notice-module_root__"][data-semantic="negative"] {
+		--banner-bg: light-dark(#fff7f7, #201314);
+		--banner-edge: light-dark(#fdbdbe, #72232d);
+		--notice-icon: light-dark(#ce2c31, #ff9592);
+	}
+
+	[class*="notice-module_root__"][data-semantic="warning"] {
+		--banner-bg: light-dark(#fefbe9, #1d180f);
+		--banner-edge: light-dark(#f3d673, #5c3d05);
+		--notice-icon: light-dark(#ab6400, #ffca16);
+	}
+
+	[class*="notice-module_root__"][data-semantic="information"] {
+		--banner-bg: light-dark(#f4faff, #111927);
+		--banner-edge: light-dark(#acd8fc, #104d87);
+		--notice-icon: light-dark(#0d74ce, #70b8ff);
+	}
+
+	[class*="notice-module_root__"][data-semantic] {
+		--banner-icon: var(--shell-line-height-sm);
+		--banner-pad: 9px;
+		--banner-gap: 6px;
+
+		padding-block: 9px;
+		padding-inline: calc(var(--banner-pad) + var(--banner-icon)) var(--banner-pad);
+		border: 1px solid var(--banner-edge, var(--shell-outline));
+		border-radius: var(--semantic-dimension-radius-large);
+		background: var(--banner-bg, var(--shell-panel));
+		color: var(--shell-gray12);
+		font: 400 var(--shell-font-size-sm) / var(--shell-line-height-sm) var(--shell-sans);
+	}
+
+	[class*="notice-module_root__"][data-semantic]:has(> [class*="notice-module_close__"]) {
+		padding-inline-end: 38px;
+	}
+
+	[class*="notice-module_root__"][data-semantic] > [class*="notice-module_icon__"] {
+		inline-size: var(--banner-icon);
+		block-size: var(--banner-icon);
+		margin-block: 0;
+		margin-inline: calc(-1 * var(--banner-icon)) var(--banner-gap);
+		color: var(--notice-icon);
+	}
+
+	[class*="notice-module_root__"][data-semantic] > [class*="notice-module_title__"] {
+		margin: 0;
+		padding: 0;
+		font-weight: 500;
+		line-height: var(--shell-line-height-sm);
+	}
+
+	[class*="notice-module_root__"][data-semantic] [class*="notice-module_detailContent__"] {
+		padding: 1px 0 0 var(--banner-gap);
+		color: var(--shell-gray11);
+		font: 400 var(--shell-font-size-sm) / var(--shell-line-height-sm) var(--shell-sans);
+	}
+
+	[class*="notice-module_root__"][data-semantic] > [class*="notice-module_close__"] {
+		inset-block-start: 7px;
+		inset-inline-end: 6px;
+	}
+
+	[class*="notice-module_root__"][data-semantic] > [class*="notice-module_actions__"] {
+		margin-block: 0;
+		padding: 0;
+	}
+}

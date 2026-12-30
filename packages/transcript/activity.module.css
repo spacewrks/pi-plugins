@@ -1,0 +1,133 @@
+/* Who worked, in every place the page names them (`agent-marks.ts`, `activity.ts`): one folded-paper mark per agent,
+   drawn in place of the icon each surface already has, so no name, button or layout moves. And a subagent's message,
+   folded to the line that says who wrote it until it is asked for. */
+
+@media not (forced-colors: active) {
+	/* Only an agent's own icon is painted over: never the × that closes its view, never a card's or a row's action.
+	   Each rule names one surface's icon by where that surface draws it, and they are written from the least to the most
+	   specific so that a later rule never has to win on order alone. */
+
+	/* A sender line has the one icon: the robot that names an agent. */
+	[data-transcript-sender="subagent"] svg {
+		mask: none;
+		background: var(--sw-transcript-agent-mark) center / contain no-repeat;
+
+		& > * {
+			visibility: hidden;
+		}
+	}
+
+	/* A subagent's card: its icon is the card's first part; its open arrow is in its last (FileCard.Actions). */
+	[data-subagent-card] > :first-child svg {
+		mask: none;
+		background: var(--sw-transcript-agent-mark) center / contain no-repeat;
+
+		& > * {
+			visibility: hidden;
+		}
+	}
+
+	/* A tab's icon is the first thing in its button, in a span of its own. The × is outside that button (the band's
+	   trail) or beside it (the phone's strip): neither is ever painted over. */
+	[data-pane-tab^="side:pi.subagents.pane/"] > [role="tab"] > span[aria-hidden="true"]:first-child > svg {
+		mask: none;
+		background: var(--sw-transcript-agent-mark) center / contain no-repeat;
+
+		& > * {
+			visibility: hidden;
+		}
+	}
+
+	/* The phone's strip has no icon of the agent at all: the mark stands before the view's title, as a part of the
+	   surface rather than in place of anything (and never over its ×). */
+	[data-coding-chip^="side:pi.subagents.pane/"] > [role="tab"]::before {
+		content: "";
+		flex: none;
+		inline-size: 14px;
+		block-size: 14px;
+		background: var(--sw-transcript-agent-mark) center / contain no-repeat;
+	}
+
+	/* The agents list's row has no icon of the agent either: the mark stands before the row's name, and the row's own
+	   action (archive, restore) keeps its icon. */
+	[data-subagents-row] > button:first-child > span:first-child::before {
+		content: "";
+		display: inline-block;
+		inline-size: 16px;
+		block-size: 16px;
+		margin-inline-end: 4px;
+		vertical-align: -3px;
+		background: var(--sw-transcript-agent-mark) center / contain no-repeat;
+	}
+}
+
+/* The folded message: its disclosure, then nothing until it is opened. */
+[data-row-key]:has(> [data-transcript-user="subagent"] > [data-sw-message]) {
+	padding-block: 2px;
+}
+
+[data-transcript-user="subagent"]:has(> [data-sw-message]) {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 4px;
+
+	& > [data-sw-message][aria-expanded="false"] ~ * {
+		display: none;
+	}
+}
+
+[data-sw-message] {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	max-inline-size: 100%;
+	min-block-size: var(--semantic-dimension-size-medium, 28px);
+	padding: 0;
+	border: 0;
+	border-radius: var(--semantic-dimension-radius-small, 4px);
+	background: none;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-primary);
+	overflow-wrap: anywhere;
+	text-align: start;
+	cursor: pointer;
+
+	& > span {
+		flex: none;
+		inline-size: 16px;
+		block-size: 16px;
+		background: var(--sw-transcript-agent-mark) center / contain no-repeat;
+	}
+
+	&::after {
+		content: "";
+		display: inline-block;
+		flex-shrink: 0;
+		inline-size: 6px;
+		block-size: 6px;
+		border-inline-end: 1.5px solid currentColor;
+		border-block-end: 1.5px solid currentColor;
+		rotate: 45deg;
+		transition: rotate var(--semantic-transition-movement-disclosure, 160ms);
+	}
+
+	&[aria-expanded="true"]::after {
+		rotate: -135deg;
+	}
+
+	&:is(:hover, :focus-visible) {
+		color: var(--semantic-color-text-primary);
+	}
+
+	&:focus-visible {
+		outline: 2px solid var(--semantic-color-focus-ring, Highlight);
+		outline-offset: 2px;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	[data-sw-message]::after {
+		transition: none;
+	}
+}

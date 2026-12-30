@@ -1,0 +1,64 @@
+/* Where a link goes, beside it (`link-preview.ts`): one small popover with the address and a button that copies it. */
+
+[data-sw-link-preview] {
+	position: fixed;
+	/* Above the page's sticky chrome and under a sheet's overlay, which must cover it. */
+	z-index: calc(var(--semantic-number-layer-overlay, 1000) - 20);
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	max-inline-size: min(28rem, calc(100vw - 16px));
+	padding: 4px 4px 4px 8px;
+	border-radius: var(--semantic-dimension-radius-medium, 8px);
+	background: var(--semantic-color-background-fill-primary, Canvas);
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-tertiary);
+	box-shadow:
+		0 0 0 1px var(--semantic-color-border-edge, rgb(0 0 0 / 10%)),
+		0 4px 16px rgb(0 0 0 / 14%);
+
+	& > span {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+		user-select: all;
+	}
+
+	& > button {
+		flex: none;
+		inline-size: 22px;
+		block-size: 22px;
+		padding: 0;
+		border: 0;
+		border-radius: var(--semantic-dimension-radius-small, 4px);
+		background: transparent center / 14px no-repeat;
+		cursor: pointer;
+
+		/* Two sheets of paper, one behind the other: a link to copy. */
+		&::before {
+			content: "";
+			display: block;
+			inline-size: 12px;
+			block-size: 14px;
+			margin: auto;
+			border: 1.5px solid currentColor;
+			border-radius: 2px;
+			box-shadow: 2px 2px 0 -1px currentColor;
+		}
+
+		&:is(:hover, :focus-visible) {
+			background-color: var(--semantic-color-background-fill-ghost-neutral-hover, rgb(0 0 0 / 6%));
+			color: var(--semantic-color-text-primary);
+		}
+
+		&[data-copied]::before {
+			border-color: var(--semantic-color-text-positive, currentColor);
+			box-shadow: none;
+		}
+
+		&:focus-visible {
+			outline: 2px solid var(--semantic-color-focus-ring, Highlight);
+			outline-offset: -2px;
+		}
+	}
+}

@@ -1,0 +1,57 @@
+/* The thought of a run while it thinks (`thought-preview.tsx`): its heading and its words, in the line Pi already
+   gives it. The line becomes the scroller (it is a scroll area of its own), and Pi's own detail is hidden only while a
+   preview stands: without one, or before it mounts, Pi's is exactly as it drew it. */
+
+[data-transcript-thought][data-sw-thought] {
+	display: block;
+	max-block-size: 5lh;
+	overflow-y: auto;
+	overscroll-behavior: contain;
+	margin-block-start: 5px;
+	color: var(--semantic-color-text-secondary);
+	font-family: var(--semantic-typography-prose-primary-font-family, inherit);
+	line-height: 1.5;
+	scrollbar-width: thin;
+}
+
+[data-transcript-thought][data-sw-thought] > :not([data-sw-thought-stack]) {
+	display: none;
+}
+
+[data-sw-thought-stack] {
+	position: relative;
+}
+
+[data-sw-thought-body] {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+}
+
+[data-sw-thought-heading] {
+	color: var(--semantic-color-text-primary);
+	font-weight: 550;
+}
+
+[data-sw-thought-text] {
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	[data-sw-thought-body] {
+		animation: sw-thought-in 240ms cubic-bezier(0.2, 0.8, 0, 1) both;
+	}
+}
+
+@keyframes sw-thought-in {
+	from {
+		opacity: 0;
+		translate: 0 3px;
+	}
+
+	to {
+		opacity: 1;
+		translate: 0 0;
+	}
+}

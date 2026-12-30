@@ -1,0 +1,431 @@
+/* Maui's control rhythm: quiet actions, one weight, a raised surface for what opens over the page, and no lag between
+ * states. Everything here is on Pi Roam's own semantic tokens or the shell's palette, so it follows light and dark.
+ *
+ * The zero-lag rule is scoped to controls people press, never to everything: a spinner, a progress bar, a popup opening
+ * or a plugin's own animation keeps its transition. A part that wants one back on a button says
+ * `data-shell-motion` on itself or above it. */
+
+:root:root:root {
+	--semantic-transition-feedback: 0s;
+	--semantic-transition-feedback-duration: 0s;
+	--shell-control: 28px;
+	--shell-chevron: 14px;
+	--shell-primary: linear-gradient(
+		to top left,
+		oklch(from var(--shell-accent9) calc(l - 0.027) calc(c * 1.05) calc(h - 6.8)),
+		var(--shell-accent9)
+	);
+}
+
+@media (pointer: coarse) {
+	:root:root:root {
+		--shell-control: 40px;
+		--shell-chevron: 18px;
+	}
+}
+
+/* A press shows its result on the same frame. */
+:root
+	:is(
+		button,
+		a,
+		select,
+		summary,
+		[role="button"],
+		[role="tab"],
+		[role="option"],
+		[role="combobox"],
+		[role^="menuitem"],
+		[data-icon-button],
+		[data-pane-tab],
+		[data-coding-chip]
+	):not([data-shell-motion], [data-shell-motion] *, [data-touch-press]) {
+	transition: none;
+}
+
+:root
+	:is(
+		button,
+		a,
+		[role="button"],
+		[role="tab"],
+		[role="option"],
+		[role="combobox"],
+		[role^="menuitem"],
+		[data-icon-button]
+	)::before,
+:root
+	:is(
+		button,
+		a,
+		[role="button"],
+		[role="tab"],
+		[role="option"],
+		[role="combobox"],
+		[role^="menuitem"],
+		[data-icon-button]
+	)::after {
+	transition: none;
+}
+
+@media not (forced-colors: active) {
+	/* Quiet actions and selectors, at one size and weight. Error, selected, disabled, keyboard focus and destructive
+	 * states keep their own look. */
+	:is(button, a)[data-hierarchy]:not([class*="icon-button-module_"]) {
+		font-size: var(--shell-font-size-sm);
+		line-height: var(--shell-line-height-sm);
+		font-weight: 500;
+	}
+
+	:is(button, a)[data-hierarchy]:not([data-density="compact"], [class*="icon-button-module_"]) {
+		min-block-size: var(--shell-control);
+		padding-block: 3px;
+	}
+
+	:is(
+			[data-hierarchy="secondary"],
+			[data-hierarchy="tertiary"],
+			[class*="dropdown-trigger-module_trigger"],
+			[data-providers-model-trigger],
+			[data-providers-thinking],
+			button[aria-haspopup="listbox"],
+			select:not([multiple]),
+			[data-coding-new],
+			[data-coding-new-more]
+		):not(
+			[data-semantic="negative"],
+			[data-semantic="positive"],
+			[data-semantic="warning"],
+			[aria-pressed="true"],
+			[aria-selected="true"],
+			[aria-invalid="true"],
+			[data-invalid],
+			[data-active],
+			[data-hierarchy="primary"]
+		) {
+		--button-fill: transparent;
+		--button-fill-hover: transparent;
+		--button-fill-active: transparent;
+
+		border-radius: var(--semantic-dimension-radius-small);
+		background: transparent;
+		border-color: transparent;
+		box-shadow: none;
+		color: var(--shell-gray11);
+	}
+
+	:is(
+			[data-hierarchy="secondary"],
+			[data-hierarchy="tertiary"],
+			[class*="dropdown-trigger-module_trigger"],
+			[data-providers-model-trigger],
+			[data-providers-thinking],
+			button[aria-haspopup="listbox"],
+			select:not([multiple]),
+			[data-coding-new],
+			[data-coding-new-more]
+		):not(
+			[data-semantic="negative"],
+			[data-semantic="positive"],
+			[data-semantic="warning"],
+			[aria-pressed="true"],
+			[aria-selected="true"],
+			[aria-invalid="true"],
+			[data-invalid],
+			[data-active],
+			[data-hierarchy="primary"]
+		)::before {
+		background: transparent;
+		box-shadow: none;
+	}
+
+	:is(
+			[data-hierarchy="secondary"],
+			[data-hierarchy="tertiary"],
+			[class*="dropdown-trigger-module_trigger"],
+			[data-providers-model-trigger],
+			[data-providers-thinking],
+			button[aria-haspopup="listbox"],
+			select:not([multiple]),
+			[data-coding-new],
+			[data-coding-new-more]
+		):is([data-popup-open], [aria-expanded="true"], [data-hovered]):not(:disabled, [data-disabled]) {
+		color: var(--shell-gray12);
+		background-image: var(--shell-layer);
+	}
+
+	@media (hover: hover) {
+		:is(
+				[data-hierarchy="secondary"],
+				[data-hierarchy="tertiary"],
+				[class*="dropdown-trigger-module_trigger"],
+				[data-providers-model-trigger],
+				[data-providers-thinking],
+				button[aria-haspopup="listbox"],
+				select:not([multiple]),
+				[data-coding-new],
+				[data-coding-new-more]
+			):hover:not(:disabled, [data-disabled], [aria-disabled="true"]) {
+			color: var(--shell-gray12);
+			background-image: var(--shell-layer);
+		}
+	}
+
+	:is(
+			[data-hierarchy="secondary"],
+			[data-hierarchy="tertiary"],
+			[class*="dropdown-trigger-module_trigger"],
+			[data-providers-model-trigger],
+			[data-providers-thinking],
+			button[aria-haspopup="listbox"],
+			select:not([multiple]),
+			[data-coding-new],
+			[data-coding-new-more]
+		):focus-visible {
+		outline: 2px solid var(--shell-accent11);
+		outline-offset: 1px;
+	}
+
+	:is(
+			[class*="dropdown-trigger-module_trigger"],
+			[data-providers-model-trigger],
+			[data-providers-thinking],
+			button[aria-haspopup="listbox"],
+			select:not([multiple])
+		) {
+		min-block-size: var(--shell-control);
+		padding-inline: 6px;
+		gap: 4px;
+		font-size: var(--shell-font-size-sm);
+		line-height: var(--shell-line-height-sm);
+		font-weight: 400;
+	}
+
+	:is([data-providers-model-trigger], [data-providers-thinking]) {
+		min-block-size: 24px;
+		font-size: 0.75rem;
+		font-weight: 500;
+	}
+
+	[class*="dropdown-trigger-module_icon"] {
+		display: inline-flex;
+		flex: none;
+		inline-size: var(--shell-chevron);
+		block-size: var(--shell-chevron);
+		color: inherit;
+	}
+
+	/* Elanor's Button has no label class of its own: its words are its children, and take the button's colour. */
+	:is([class*="dropdown-trigger-module_label"], [class*="dropdown-trigger-module_icon"]) {
+		color: inherit;
+	}
+
+	/* The one loud target: the accent, with Maui's lift under it. */
+	[class*="button-module_root"][data-hierarchy="primary"][data-semantic="neutral"]:not(
+			[class*="icon-button"],
+			:disabled,
+			[data-disabled]
+		) {
+		color: var(--shell-on-accent);
+		background-color: var(--shell-accent9);
+		background-image: var(--shell-primary);
+		box-shadow:
+			inset 0 0.5px #ffffff26,
+			0 1px 2px var(--semantic-color-focus-halo),
+			0 3px 8px -3px var(--shell-accent9);
+	}
+
+	@media (hover: hover) {
+		[class*="button-module_root"][data-hierarchy="primary"][data-semantic="neutral"]:not(
+				[class*="icon-button"],
+				:disabled,
+				[data-disabled]
+			):hover {
+			background-image: linear-gradient(#ffffff1f, transparent), var(--shell-primary);
+		}
+	}
+
+	/* What opens over the page: one raised surface, one corner, one shadow. */
+	:is([class*="menu-module_popup"], [class*="dropdown-module_popup"], [class*="popover-module_popup"]) {
+		border-color: transparent;
+		border-radius: var(--semantic-dimension-radius-large);
+		background: var(--shell-element);
+		box-shadow:
+			var(--shell-shadow-subtle),
+			0 8px 28px -8px #0002;
+	}
+
+	:is([class*="menu-module_item"], [class*="dropdown-list-module_item__"]) {
+		min-block-size: var(--shell-control);
+		border-radius: var(--semantic-dimension-radius-small);
+		font-size: var(--shell-font-size-sm);
+		transition: none;
+	}
+
+	:is([class*="menu-module_item"], [class*="dropdown-list-module_item__"])[data-highlighted] {
+		background: var(--shell-layer);
+	}
+
+	/* The sidebar's rows: the ink at full strength, what is open tinted, time standing back. */
+	[data-coding-rail] {
+		--semantic-color-background-fill-ghost-neutral-active: var(--shell-gray3);
+	}
+
+	[data-coding-rail-actions] button {
+		font-size: var(--shell-font-size-sm);
+		font-weight: 500;
+	}
+
+	[data-coding-item] time {
+		color: var(--shell-gray11);
+		font-size: 0.75rem;
+		font-variant-numeric: tabular-nums;
+	}
+
+	/* The composer's field: no box of its own, a raised surface instead (frame.css has the rest). */
+	[data-composer-field] {
+		border-color: transparent;
+	}
+
+	[data-composer-field] [data-icon-button]:is([data-composer-attach], [data-composer-send], [data-composer-stop]) {
+		inline-size: var(--shell-composer-button, 24px);
+		block-size: var(--shell-composer-button, 24px);
+		min-inline-size: var(--shell-composer-button, 24px);
+		min-block-size: var(--shell-composer-button, 24px);
+		border-radius: 9999px;
+	}
+
+	[data-composer-field]
+		[data-icon-button]:is([data-composer-attach], [data-composer-send], [data-composer-stop])::before {
+		border-radius: 9999px;
+	}
+
+	[data-composer-field]
+		[data-icon-button]:is([data-composer-attach], [data-composer-send], [data-composer-stop])
+		> svg {
+		inline-size: var(--shell-composer-icon, 16px);
+		block-size: var(--shell-composer-icon, 16px);
+	}
+
+	[data-composer-field] [data-icon-button][data-composer-attach] {
+		background-color: color-mix(in srgb, var(--shell-gray12) 7%, transparent);
+		color: var(--shell-gray11);
+	}
+
+	[data-composer-field]
+		[data-icon-button][data-composer-attach]:is([data-popup-open], [aria-expanded="true"], [data-hovered]):not(
+			:disabled,
+			[data-disabled]
+		) {
+		background-color: color-mix(in srgb, var(--shell-gray12) 12%, transparent);
+		background-image: none;
+		color: var(--shell-gray12);
+	}
+
+	@media (hover: hover) {
+		[data-composer-field]
+			[data-icon-button][data-composer-attach]:hover:not(:disabled, [data-disabled], [aria-disabled="true"]) {
+			background-color: color-mix(in srgb, var(--shell-gray12) 12%, transparent);
+			background-image: none;
+			color: var(--shell-gray12);
+		}
+	}
+
+	[data-composer-field] [data-icon-button][data-composer-send]:is(:disabled, [data-disabled]) {
+		background-color: color-mix(in srgb, var(--shell-gray12) 7%, transparent);
+		color: var(--shell-gray9);
+	}
+
+	[data-composer-field] [data-icon-button][data-composer-send]:not(:disabled, [data-disabled]) {
+		color: var(--shell-on-accent);
+		background-color: var(--shell-accent9);
+		background-image: var(--shell-primary);
+		box-shadow:
+			inset 0 0.5px #ffffff26,
+			0 1px 2px var(--semantic-color-focus-halo);
+	}
+
+	@media (hover: hover) {
+		[data-composer-field] [data-icon-button][data-composer-send]:not(:disabled, [data-disabled]):hover {
+			color: var(--shell-on-accent);
+			background-image: linear-gradient(#ffffff1f, transparent), var(--shell-primary);
+		}
+	}
+
+	/* Stop is the one red thing, and a square rather than a bar. */
+	[data-composer-field] [data-icon-button][data-composer-stop] {
+		--shell-stop-red: light-dark(#e5484d, #ff6369);
+
+		background-color: color-mix(in srgb, var(--shell-stop-red) 14%, transparent);
+		color: var(--shell-stop-red);
+	}
+
+	[data-composer-field] [data-icon-button][data-composer-stop] > svg {
+		opacity: 0;
+	}
+
+	[data-composer-field] [data-icon-button][data-composer-stop]::after {
+		position: absolute;
+		inline-size: var(--shell-composer-stop-mark, 9px);
+		block-size: var(--shell-composer-stop-mark, 9px);
+		border-radius: var(--shell-composer-stop-radius, 2px);
+		background-color: currentColor;
+		content: "";
+		pointer-events: none;
+	}
+
+	@media (hover: hover) {
+		[data-composer-field]
+			[data-icon-button][data-composer-stop]:hover:not(:disabled, [data-disabled], [aria-disabled="true"]) {
+			background-color: color-mix(in srgb, var(--shell-stop-red) 22%, transparent);
+			background-image: none;
+		}
+	}
+}
+
+/* Interrupt's picker beside Send: a quiet word that says what Enter does while Pi works. It keeps its own size, its own
+ * weight and its whole room to be pressed, on a pointer and under a finger; nothing here shrinks it. */
+[data-interrupt-mode] {
+	flex: none;
+	min-block-size: var(--shell-control);
+	white-space: nowrap;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-tertiary);
+}
+
+[data-interrupt-mode]:focus-visible {
+	outline: 2px solid var(--semantic-color-focus-ring);
+	outline-offset: 1px;
+}
+
+@media (pointer: coarse) {
+	[data-interrupt-mode] {
+		padding-inline: 8px;
+	}
+}
+
+/* Interrupt's raised hand, beside a steer that waits: the same box as Send, so nothing moves when it appears. */
+[data-interrupt][data-icon-button] {
+	flex: none;
+}
+
+/* Maui's tooltip: a flat surface, its edge a hairline rather than a shadow. */
+@media not (forced-colors: active) {
+	[class*="tooltip-module_popup__"],
+	[role="tooltip"] {
+		padding: 4px 6px;
+		border: 1px solid var(--shell-outline);
+		border-radius: var(--semantic-dimension-radius-small);
+		background-color: var(--shell-element);
+		box-shadow: none;
+		color: var(--shell-gray12);
+		font: 400 var(--shell-font-size-sm) / var(--shell-line-height-sm) var(--shell-sans);
+	}
+}
+
+@media (pointer: coarse) and (forced-colors: none) {
+	[class*="tooltip-module_popup__"],
+	[role="tooltip"] {
+		padding: 5px 8px;
+	}
+}

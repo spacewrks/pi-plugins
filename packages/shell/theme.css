@@ -1,0 +1,358 @@
+/* Maui's cool palette, in the system's own fonts. Light is a near-white page with a teal accent; dark is a near-black
+ * page with a violet one. Every colour Pi Roam's parts read comes from Elanor's semantic tokens, so the whole page
+ * follows from the block that maps them (below); the shell's own parts read --shell-* and stay in the same palette.
+ *
+ * Sizes are rem so text zoom keeps working. Only fonts the system already has are used: this plugin ships none. */
+
+:root:root {
+	/* The page, what is raised on it, and the frame the page's chrome stands on. */
+	--shell-bg-app: #fcfcfc;
+	--shell-panel: #ffffff;
+	--shell-element: #ffffff;
+	--shell-card: #ffffff;
+	--shell-frame: #f6f6f7;
+	--shell-field: #fafafa;
+
+	/* Text: the ink, then a step back, then two more. */
+	--shell-gray12: #202020;
+	--shell-gray11: #646464;
+	--shell-gray9: #8d8d8d;
+	--shell-gray8: #bbb;
+	--shell-gray7: #cecece;
+	--shell-gray6: #d9d9d9;
+	--shell-gray3: #f0f0f0;
+	--shell-gray2: #f9f9f9;
+
+	/* The accent: teal in light, violet in dark (below). A step up is lighter, a step down deeper. */
+	--shell-accent9: #12a594;
+	--shell-accent10: #0d9b8a;
+	--shell-accent11: #008573;
+	--shell-accent12: #0d3d38;
+	--shell-on-accent: #ffffff;
+
+	/* Hairlines: a translucent ink, so a line is a shade of what it lies on. */
+	--shell-border: #2020200d;
+	--shell-outline: #2020201a;
+	--shell-shadow-subtle: #00000014 0px 0px 0px 1px, #0000000f 0px 1px 1px -0.5px, #0000000f 0px 3px 3px -1.5px;
+
+	/* Code, in the same cool family as the rest. */
+	--shell-code-comment: #646464;
+	--shell-code-punctuation: #838383;
+	--shell-code-keyword: #3e63dd;
+	--shell-code-function: #202020;
+	--shell-code-variable: #646464;
+	--shell-code-string: #0d74ce;
+	--shell-code-number: #0588f0;
+	--shell-code-type: #272962;
+
+	/* Type: one sans for everything people read and write, one mono for code. Both are the system's; nothing is shipped. */
+	--shell-sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+	--shell-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+	--shell-font-size-sm: 0.8125rem;
+	--shell-line-height-sm: 1.25rem;
+	--shell-font-size-md: 0.875rem;
+	--shell-line-height-md: 1.375rem;
+	--shell-font-size-lg: 1rem;
+	--shell-line-height-lg: 1.625rem;
+	--shell-font-size-xl: 1.375rem;
+	--shell-line-height-xl: 1.875rem;
+	--shell-font-size-2xl: 1.875rem;
+	--shell-line-height-2xl: 2.25rem;
+	--shell-font-size-3xl: 3rem;
+	--shell-line-height-3xl: 3rem;
+
+	/* A step off the frame: what is pointed at, laid over what it lies on. */
+	--shell-hover: color-mix(in srgb, var(--shell-gray12) 3.5%, transparent);
+	--shell-layer: linear-gradient(var(--shell-hover), var(--shell-hover));
+	--shell-rail-active: color-mix(in srgb, var(--shell-accent9) 9%, transparent);
+}
+
+:root:root[data-color-scheme="dark"] {
+	--shell-bg-app: #111;
+	--shell-panel: #191919;
+	--shell-element: #222;
+	--shell-card: #111;
+	--shell-frame: #191919;
+	--shell-field: #191919;
+
+	--shell-gray12: #eee;
+	--shell-gray11: #b4b4b4;
+	--shell-gray9: #6e6e6e;
+	--shell-gray8: #606060;
+	--shell-gray7: #484848;
+	--shell-gray6: #3a3a3a;
+	--shell-gray3: #222;
+	--shell-gray2: #191919;
+
+	--shell-accent9: #6e56cf;
+	--shell-accent10: #7d66d9;
+	--shell-accent11: #baa7ff;
+	--shell-accent12: #e2ddfe;
+
+	--shell-border: #eeeeee0d;
+	--shell-outline: #eeeeee1a;
+	--shell-shadow-subtle: #ffffff14 0px 0px 0px 1px, #0000001f 0px 1px 1px -0.5px, #0000001f 0px 3px 3px -1.5px;
+
+	--shell-code-comment: #6e6e6e;
+	--shell-code-punctuation: #6e6e6e;
+	--shell-code-keyword: #8b8fd8;
+	--shell-code-function: #ecebe8;
+	--shell-code-variable: #b4b4b4;
+	--shell-code-string: #3dd68c;
+	--shell-code-number: #7ee7b0;
+	--shell-code-type: #e8c9a0;
+
+	--shell-rail-active: color-mix(in srgb, var(--shell-accent9) 16%, transparent);
+}
+
+/* Pi follows the system when nobody chose a scheme: the same colours, from the same place. */
+@media (prefers-color-scheme: dark) {
+	:root:root:not([data-color-scheme]) {
+		--shell-bg-app: #111;
+		--shell-panel: #191919;
+		--shell-element: #222;
+		--shell-card: #111;
+		--shell-frame: #191919;
+		--shell-field: #191919;
+
+		--shell-gray12: #eee;
+		--shell-gray11: #b4b4b4;
+		--shell-gray9: #6e6e6e;
+		--shell-gray8: #606060;
+		--shell-gray7: #484848;
+		--shell-gray6: #3a3a3a;
+		--shell-gray3: #222;
+		--shell-gray2: #191919;
+
+		--shell-accent9: #6e56cf;
+		--shell-accent10: #7d66d9;
+		--shell-accent11: #baa7ff;
+		--shell-accent12: #e2ddfe;
+
+		--shell-border: #eeeeee0d;
+		--shell-outline: #eeeeee1a;
+		--shell-shadow-subtle: #ffffff14 0px 0px 0px 1px, #0000001f 0px 1px 1px -0.5px, #0000001f 0px 3px 3px -1.5px;
+
+		--shell-code-comment: #6e6e6e;
+		--shell-code-punctuation: #6e6e6e;
+		--shell-code-keyword: #8b8fd8;
+		--shell-code-function: #ecebe8;
+		--shell-code-variable: #b4b4b4;
+		--shell-code-string: #3dd68c;
+		--shell-code-number: #7ee7b0;
+		--shell-code-type: #e8c9a0;
+
+		--shell-rail-active: color-mix(in srgb, var(--shell-accent9) 16%, transparent);
+	}
+}
+
+/* A coarser pointer reads at a larger size, as Maui does on a phone: rem, so text zoom still moves it. */
+@media (pointer: coarse) {
+	:root:root {
+		--shell-font-size-sm: 1rem;
+		--shell-line-height-sm: 1.5rem;
+		--shell-font-size-md: 1.0625rem;
+		--shell-line-height-md: 1.625rem;
+		--shell-font-size-lg: 1.25rem;
+		--shell-line-height-lg: 2rem;
+		--shell-font-size-xl: 1.75rem;
+		--shell-line-height-xl: 2.25rem;
+		--shell-font-size-2xl: 2.25rem;
+		--shell-line-height-2xl: 2.6875rem;
+		--shell-font-size-3xl: 3.625rem;
+		--shell-line-height-3xl: 3.625rem;
+	}
+}
+
+/* Pi Roam's own parts, in the palette. Repeated :root so these win over another theme's, whatever order they load in. */
+:root:root:root {
+	--semantic-color-background-canvas: var(--shell-bg-app);
+	--semantic-color-background-surface: var(--shell-element);
+	--semantic-color-background-checkbox: var(--shell-element);
+	--semantic-color-background-radio: var(--shell-element);
+	--semantic-color-text-on-inverse-fill: var(--shell-bg-app);
+	--semantic-color-icon-on-inverse-fill: var(--shell-bg-app);
+
+	--semantic-color-text-primary: var(--shell-gray12);
+	--semantic-color-icon-primary: var(--shell-gray12);
+	--semantic-color-text-secondary: var(--shell-gray11);
+	--semantic-color-icon-secondary: var(--shell-gray11);
+	--semantic-color-text-on-secondary-fill: var(--shell-gray12);
+	--semantic-color-icon-on-secondary-fill: var(--shell-gray12);
+	--semantic-color-background-fill-inverse: var(--shell-gray12);
+	--semantic-color-background-fill-inverse-hover: var(--shell-gray11);
+	--semantic-color-background-fill-inverse-active: var(--shell-gray11);
+
+	/* Code, each part of a line its own colour. */
+	--semantic-color-text-code: var(--shell-gray12);
+	--semantic-color-text-code-comment: var(--shell-code-comment);
+	--semantic-color-text-code-punctuation: var(--shell-code-punctuation);
+	--semantic-color-text-code-keyword: var(--shell-code-keyword);
+	--semantic-color-text-code-function: var(--shell-code-function);
+	--semantic-color-text-code-variable: var(--shell-code-variable);
+	--semantic-color-text-code-string: var(--shell-code-string);
+	--semantic-color-text-code-number: var(--shell-code-number);
+	--semantic-color-text-code-type: var(--shell-code-type);
+
+	/* Hairlines and the quiet fills: a point at a thing, never a box around it. */
+	--semantic-color-border-primary: var(--shell-gray8);
+	--semantic-color-border-secondary: var(--shell-outline);
+	--semantic-color-border-edge: var(--shell-border);
+	--semantic-color-background-fill-ghost-hover: var(--shell-border);
+	--semantic-color-background-fill-ghost-neutral-hover: var(--shell-border);
+	--semantic-color-background-fill-ghost-active: var(--shell-outline);
+	--semantic-color-background-fill-ghost-neutral-active: var(--shell-outline);
+	--semantic-color-background-fill-secondary: var(--shell-gray3);
+	--semantic-color-background-fill-secondary-hover: var(--shell-gray6);
+	--semantic-color-background-fill-secondary-active: var(--shell-gray7);
+	--semantic-color-background-skeleton: var(--shell-gray3);
+	--semantic-color-background-slider-track: var(--shell-gray3);
+	--semantic-color-background-switch: var(--shell-gray6);
+
+	/* Links and information take the accent; so does what is chosen, and the primary action. */
+	--semantic-color-text-link: var(--shell-accent11);
+	--semantic-color-icon-link: var(--shell-accent11);
+	--semantic-color-text-information: var(--shell-accent11);
+	--semantic-color-icon-information: var(--shell-accent11);
+	--semantic-color-border-information: var(--shell-accent9);
+	--semantic-color-focus-ring: var(--shell-accent11);
+	--semantic-color-focus-halo: color-mix(in srgb, var(--shell-accent9) 24%, transparent);
+	--semantic-color-background-activity: var(--shell-accent9);
+	--semantic-color-background-checkbox-selected: var(--shell-accent9);
+	--semantic-color-background-radio-selected: var(--shell-accent9);
+	--semantic-color-background-switch-selected: var(--shell-accent9);
+	--semantic-color-background-slider-progress: var(--shell-accent9);
+	--semantic-color-background-fill-primary: var(--shell-accent9);
+	--semantic-color-background-fill-primary-hover: var(--shell-accent10);
+	--semantic-color-background-fill-primary-active: var(--shell-accent11);
+	--semantic-color-background-fill-selected: var(--shell-accent9);
+	--semantic-color-background-fill-selected-hover: var(--shell-accent10);
+	--semantic-color-background-fill-selected-active: var(--shell-accent11);
+	--semantic-color-background-fill-primary-information: var(--shell-accent9);
+	--semantic-color-background-fill-primary-information-hover: var(--shell-accent10);
+	--semantic-color-background-fill-primary-information-active: var(--shell-accent11);
+	--semantic-color-text-on-primary-fill: var(--shell-on-accent);
+	--semantic-color-icon-on-primary-fill: var(--shell-on-accent);
+	--semantic-color-icon-on-selected-fill: var(--shell-on-accent);
+	--semantic-color-icon-checkbox-indicator: var(--shell-on-accent);
+	--semantic-color-background-switch-knob: #ffffff;
+
+	/* Type: the system's sans for UI and prose, its mono for code, at Maui's sizes. */
+	--primitive-font-family-serif: var(--shell-sans);
+	--primitive-font-family-sans-serif: var(--shell-sans);
+	--primitive-font-family-mono: var(--shell-mono);
+	--semantic-font-family-ui: var(--shell-sans);
+	--semantic-font-family-prose: var(--shell-sans);
+
+	--semantic-typography-ui-secondary-font-size: var(--shell-font-size-sm);
+	--semantic-typography-prose-secondary-font-size: var(--shell-font-size-sm);
+	--semantic-typography-code-secondary-font-size: var(--shell-font-size-sm);
+	--semantic-typography-ui-primary-font-size: var(--shell-font-size-md);
+	--semantic-typography-ui-primary-line-height: var(--shell-line-height-md);
+	--semantic-typography-ui-label-font-size: var(--shell-font-size-md);
+	--semantic-typography-ui-label-line-height: var(--shell-line-height-md);
+	--semantic-typography-prose-primary-font-size: var(--shell-font-size-md);
+	--semantic-typography-prose-primary-line-height: var(--shell-line-height-md);
+	--semantic-typography-code-primary-font-size: var(--shell-font-size-md);
+	--semantic-typography-code-primary-line-height: var(--shell-line-height-md);
+	--semantic-typography-ui-lead-font-size: var(--shell-font-size-lg);
+	--semantic-typography-ui-lead-line-height: var(--shell-line-height-lg);
+	--semantic-typography-ui-search-dialog-input-font-size: var(--shell-font-size-lg);
+	--semantic-typography-ui-search-dialog-input-line-height: var(--shell-line-height-lg);
+	--semantic-typography-heading-app-5-font-size: var(--shell-font-size-lg);
+	--semantic-typography-heading-app-5-line-height: var(--shell-line-height-lg);
+	--semantic-typography-heading-app-6-font-size: var(--shell-font-size-lg);
+	--semantic-typography-heading-app-6-line-height: var(--shell-line-height-lg);
+	--semantic-typography-heading-app-3-font-size: var(--shell-font-size-xl);
+	--semantic-typography-heading-app-3-line-height: var(--shell-line-height-xl);
+	--semantic-typography-heading-app-4-font-size: var(--shell-font-size-xl);
+	--semantic-typography-heading-app-4-line-height: var(--shell-line-height-xl);
+	--semantic-typography-heading-app-1-font-size: var(--shell-font-size-2xl);
+	--semantic-typography-heading-app-1-line-height: var(--shell-line-height-2xl);
+	--semantic-typography-heading-app-2-font-size: var(--shell-font-size-2xl);
+	--semantic-typography-heading-app-2-line-height: var(--shell-line-height-2xl);
+
+	/* Corners: the small and the middle ones for controls and rows, the large one for what holds them. */
+	--semantic-dimension-radius-small: 4px;
+	--semantic-dimension-radius-medium: 6px;
+	--semantic-dimension-radius-large: 8px;
+
+	--semantic-shadow-popup: var(--shell-shadow-subtle);
+	--semantic-shadow-sticky: var(--shell-shadow-subtle);
+}
+
+@media (pointer: coarse) {
+	:root:root:root {
+		--semantic-dimension-radius-small: 6px;
+		--semantic-dimension-radius-medium: 8px;
+		--semantic-dimension-radius-large: 12px;
+	}
+}
+
+/* The parts of the reskin that read Maui's own names (its dock, its actions bar, its media) find the same colours here,
+ * so both halves of the look hold together whether one plugin or both are on. */
+:root:root {
+	--maui-bg-app: var(--shell-bg-app);
+	--maui-bg-panel: var(--shell-panel);
+	--maui-bg-element: var(--shell-element);
+	--maui-gray12: var(--shell-gray12);
+	--maui-gray11: var(--shell-gray11);
+	--maui-gray9: var(--shell-gray9);
+	--maui-gray8: var(--shell-gray8);
+	--maui-gray7: var(--shell-gray7);
+	--maui-gray6: var(--shell-gray6);
+	--maui-gray3: var(--shell-gray3);
+	--maui-gray2: var(--shell-gray2);
+	--maui-accent9: var(--shell-accent9);
+	--maui-accent10: var(--shell-accent10);
+	--maui-accent11: var(--shell-accent11);
+	--maui-accent12: var(--shell-accent12);
+	--maui-color-on-accent: var(--shell-on-accent);
+	--maui-border: var(--shell-border);
+	--maui-outline: var(--shell-outline);
+	--maui-shadow-subtle: var(--shell-shadow-subtle);
+	--maui-hover: var(--shell-hover);
+	--maui-layer: var(--shell-layer);
+	--maui-rail-active: var(--shell-rail-active);
+	--maui-sans: var(--shell-sans);
+	--maui-mono: var(--shell-mono);
+	--maui-font-size-sm: var(--shell-font-size-sm);
+	--maui-line-height-sm: var(--shell-line-height-sm);
+	--maui-font-size-md: var(--shell-font-size-md);
+	--maui-line-height-md: var(--shell-line-height-md);
+	--maui-xs: 0.75rem;
+	--maui-xs-line: 1.125rem;
+	--maui-control: 28px;
+	--maui-chevron: 14px;
+}
+
+@media (pointer: coarse) {
+	:root:root {
+		--maui-xs: 0.9375rem;
+		--maui-xs-line: 1.375rem;
+		--maui-control: 40px;
+		--maui-chevron: 18px;
+	}
+}
+
+/* The system's own smoothing: the page is text first. */
+body {
+	-webkit-font-smoothing: antialiased;
+	text-rendering: optimizeLegibility;
+}
+
+::selection {
+	background-color: color-mix(in srgb, var(--shell-accent9) 27%, transparent);
+}
+
+@media not (forced-colors: active) {
+	:root {
+		accent-color: var(--shell-accent9);
+	}
+
+	/* A caret takes the deep accent, so it is visible on a white field and on a black one. */
+	:where(input, textarea, [contenteditable]:not([contenteditable="false"])):not([data-chip-armed]) {
+		caret-color: var(--shell-accent11);
+	}
+}
