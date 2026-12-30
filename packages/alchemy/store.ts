@@ -118,9 +118,11 @@ export const AlchemyStore = alchemyPlugin.local("store", {
 		readRun: method(obj({ connection: ConnectionId, id: RunId }), RunDetail),
 		/** Lists every run currently marked `running` across all connections (for startup recovery). */
 		listRunning: method(obj({}), arr(RunningRow)),
+		/** Reads one run while it is still `running` (`null` once it finished), for a watcher refreshing its `pid`. */
+		getRunning: method(obj({ connection: ConnectionId, id: RunId }), union([RunningRow, nul()])),
 		/**
 		 * Atomically checks that no run is `running` for `lockKey` and inserts a new `running` row.
-		 * Answers `{ ok: true, id }` or `{ ok: false, activeRunId, activeCommand, activePid, activeRunDir }`.
+		 * Answers `{ acquired: true, id, startedAt }` or `{ acquired: false, active }` (the run holding the lock).
 		 */
 		acquireRun: method(
 			obj({
@@ -137,12 +139,17 @@ export const AlchemyStore = alchemyPlugin.local("store", {
 			obj({
 				acquired: bool(),
 				id: opt(RunId),
+				startedAt: opt(EpochMs),
 				active: opt(RunningRow),
 			}),
 		),
 		/** Records the detached supervisor PID once spawned. */
 		attachPid: method(obj({ connection: ConnectionId, id: RunId, pid: int() })),
-		/** Marks a run finished (`succeeded` or `failed`) and clears its `pid` and `runDir`. */
+		/**
+		 * Marks a run finished (`succeeded` or `failed`) and clears its `pid` and `runDir`; answers whether this call made
+		 * that change. A run already finished (a second watcher, a recovery racing the first one) is left as it is: the
+		 * first answer stands.
+		 */
 		finishRun: method(
 			obj({
 				connection: ConnectionId,
@@ -155,6 +162,7 @@ export const AlchemyStore = alchemyPlugin.local("store", {
 				error: str(),
 				finishedAt: opt(EpochMs),
 			}),
+			bool(),
 		),
 		/** Looks up a deployed stack by exact `(stack, stage)`. */
 		getStack: method(obj({ connection: ConnectionId, stack: str(), stage: str() }), union([StackSummary, nul()])),
@@ -299,6 +307,11 @@ export function serveStore(host: FacetHost<PiRoamPrincipal>): void {
 					}
 					return out;
 				}, ctx),
+			getRunning: ({ connection, id }, ctx) =>
+				self.tx(async (tx) => {
+					const row = await tx.get(runs, { connection, id });
+					return row === undefined || row.status !== "running" ? null : toRunningRow(row);
+				}, ctx),
 			acquireRun: ({ connection, command, folder, config, stack, stage, who, lockKey, runDir }, ctx) =>
 				self.tx(async (tx) => {
 					let conflict: RunningRow | undefined;
@@ -315,6 +328,7 @@ export function serveStore(host: FacetHost<PiRoamPrincipal>): void {
 						return { acquired: false, active: conflict };
 					}
 					const id = uuidv7() as RunId;
+					const startedAt = epochNow();
 					tx.put(runs, {
 						connection,
 						id,
@@ -325,7 +339,7 @@ export function serveStore(host: FacetHost<PiRoamPrincipal>): void {
 						stage,
 						status: "running",
 						who,
-						startedAt: epochNow(),
+						startedAt,
 						runDir,
 						lockKey,
 						summary: "",
@@ -333,7 +347,7 @@ export function serveStore(host: FacetHost<PiRoamPrincipal>): void {
 						log: "",
 						error: "",
 					});
-					return { acquired: true, id };
+					return { acquired: true, id, startedAt };
 				}, ctx),
 			attachPid: ({ connection, id, pid }, ctx) =>
 				self.tx(async (tx) => {
@@ -345,7 +359,7 @@ export function serveStore(host: FacetHost<PiRoamPrincipal>): void {
 			finishRun: ({ connection, id, status, stack, summary, changes, log, error, finishedAt }, ctx) =>
 				self.tx(async (tx) => {
 					const row = await tx.get(runs, { connection, id });
-					if (row === undefined) return null;
+					if (row === undefined || row.status !== "running") return false;
 					const next: typeof row = {
 						connection: row.connection,
 						id: row.id,
@@ -365,7 +379,7 @@ export function serveStore(host: FacetHost<PiRoamPrincipal>): void {
 						error,
 					};
 					tx.put(runs, next);
-					return null;
+					return true;
 				}, ctx),
 			getStack: ({ connection, stack, stage }, ctx) =>
 				self.tx(async (tx) => {

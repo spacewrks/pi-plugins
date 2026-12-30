@@ -2,11 +2,12 @@
 // Written to `<runDir>/supervisor.mjs` (containing zero secrets) and spawned with `detached: true` so in-flight runs
 // survive plugin reloads, plugin folder replacements, and Pi restarts. Secrets arrive only over stdin (closed
 // immediately), an isolated temp HOME is created and deleted on exit, every byte of stdout/stderr passes through a
-// chunk-boundary-safe streaming redactor before touching disk, and `result.json` is written atomically at exit.
+// chunk-boundary-safe streaming redactor before touching disk, and `result.json` is written atomically at exit. Nothing
+// this script writes — not one field of `result.json`, not the message of a failure of its own — leaves a secret in.
 
 import type { PlannedChange } from "./contract.ts";
 
-/** Standalone Node 26 ESM supervisor script (zero external imports, zero secrets). */
+/** Standalone Node 26 ESM supervisor script (zero external imports, zero secrets of its own). */
 export const SUPERVISOR_SCRIPT = `
 import { spawn } from "node:child_process";
 import { appendFileSync, mkdtempSync, renameSync, rmSync, writeFileSync } from "node:fs";
@@ -15,19 +16,18 @@ import { join } from "node:path";
 
 const PLACEHOLDER = "[REDACTED]";
 const LOG_MAX_CHARS = 200_000;
+const LOG_FILE_MAX_CHARS = 400_000;
 const VALID_ACTIONS = new Set(["create", "update", "adopted", "replace", "delete", "orphaned", "noop"]);
 
 function buildNeedles(values) {
 	const set = new Set();
 	for (const raw of values) {
-		if (!raw || raw.length === 0) continue;
+		if (typeof raw !== "string" || raw.length === 0 || raw.trim().length === 0) continue;
 		set.add(raw);
-		if (raw.length >= 4) {
-			const urlEncoded = encodeURIComponent(raw);
-			if (urlEncoded !== raw) set.add(urlEncoded);
-			const jsonEscaped = JSON.stringify(raw).slice(1, -1);
-			if (jsonEscaped !== raw) set.add(jsonEscaped);
-		}
+		const urlEncoded = encodeURIComponent(raw);
+		if (urlEncoded !== raw) set.add(urlEncoded);
+		const jsonEscaped = JSON.stringify(raw).slice(1, -1);
+		if (jsonEscaped !== raw) set.add(jsonEscaped);
 	}
 	return [...set].sort((a, b) => b.length - a.length);
 }
@@ -72,6 +72,13 @@ async function readStdin() {
 		chunks.push(typeof chunk === "string" ? Buffer.from(chunk) : chunk);
 	}
 	return Buffer.concat(chunks).toString("utf8");
+}
+
+function writeResult(runDir, result) {
+	const tmpResult = join(runDir, "result.json.tmp");
+	const finalResult = join(runDir, "result.json");
+	writeFileSync(tmpResult, JSON.stringify(result), { encoding: "utf8", mode: 0o600 });
+	renameSync(tmpResult, finalResult);
 }
 
 function execRedacted(bin, args, cwd, env, secretValues, onLogLine) {
@@ -186,9 +193,11 @@ function parseJsonLog(text) {
 			const msg = typeof data.message === "string" ? data.message : "";
 			const cause = typeof data.cause === "string" ? data.cause : "";
 			if (msg.length > 0) formattedLines.push(msg);
-			if (cause.length > 0) {
-				formattedLines.push(cause);
-				if (parsed.level === "error" || parsed.level === "fatal") errors.push(cause);
+			if (cause.length > 0) formattedLines.push(cause);
+			// An error-level line is the run's error: its cause when it has one, its message otherwise.
+			if (parsed.level === "error" || parsed.level === "fatal") {
+				const said = cause.length > 0 ? cause : msg;
+				if (said.length > 0) errors.push(said);
 			}
 			continue;
 		}
@@ -259,13 +268,40 @@ function extractJsonPayload(text) {
 }
 
 async function main() {
-	const raw = await readStdin();
-	const payload = JSON.parse(raw);
-	const tempHome = mkdtempSync(join(tmpdir(), "pi-alchemy-home-"));
-	const logFile = join(payload.runDir, "log.txt");
-	const needles = buildNeedles(payload.secretValues);
-
+	let payload;
 	try {
+		payload = JSON.parse(await readStdin());
+	} catch {
+		// Nothing of the run is known (not even where to report): end quietly; the runner sees no \`result.json\` and
+		// records the run as interrupted. No secret can be written anywhere on this path.
+		process.exitCode = 1;
+		return;
+	}
+	const secretValues = Array.isArray(payload.secretValues) ? payload.secretValues : [];
+	const needles = buildNeedles(secretValues);
+	const runDir = typeof payload.runDir === "string" ? payload.runDir : "";
+	if (runDir === "") {
+		// Nothing names a place to report in: end quietly rather than writing a stray \`result.json\` beside us.
+		process.exitCode = 1;
+		return;
+	}
+	let tempHome;
+	try {
+		tempHome = mkdtempSync(join(tmpdir(), "pi-alchemy-home-"));
+		const logFile = join(runDir, "log.txt");
+		let logged = 0;
+		let logClosed = false;
+		const onLogLine = (chunk) => {
+			if (logClosed) return;
+			let text = chunk;
+			if (logged + text.length > LOG_FILE_MAX_CHARS) {
+				text = text.slice(0, Math.max(0, LOG_FILE_MAX_CHARS - logged)) + "\\n... (log.txt truncated) ...\\n";
+				logClosed = true;
+			}
+			logged += text.length;
+			try { appendFileSync(logFile, text, { encoding: "utf8", mode: 0o600 }); } catch {}
+		};
+
 		const env = {
 			...payload.env,
 			HOME: tempHome,
@@ -278,14 +314,12 @@ async function main() {
 		if (payload.config !== "alchemy.run.ts") args.push("--config", payload.config);
 		if (payload.command === "deploy" || payload.command === "destroy") args.push("--yes");
 
-		const run = await execRedacted(payload.alchemyBin, args, payload.folder, env, payload.secretValues, (chunk) => {
-			try { appendFileSync(logFile, chunk, "utf8"); } catch {}
-		});
+		const run = await execRedacted(payload.alchemyBin, args, payload.folder, env, secretValues, onLogLine);
 
 		const parsedOut = parseJsonLog(run.stdout);
 		const parsedErr = parseJsonLog(run.stderr);
 		const changes = [...parsedOut.changes, ...parsedErr.changes];
-		const stack = parsedOut.stackFromEvents || parsedErr.stackFromEvents || payload.stackHint;
+		const stack = parsedOut.stackFromEvents || parsedErr.stackFromEvents || payload.stackHint || "";
 		const logLines = [...parsedOut.formattedLines, ...parsedErr.formattedLines];
 		const fullLog = capLog(redactText(logLines.join("\\n").trim(), needles));
 
@@ -302,7 +336,7 @@ async function main() {
 		if (succeeded && payload.command === "deploy" && stack !== "") {
 			const stateArgs = ["state", "read", stack + "/" + payload.stage + "/output", "--no-input", "--log-level", "none"];
 			if (payload.config !== "alchemy.run.ts") stateArgs.push("--config", payload.config);
-			const stateRead = await execRedacted(payload.alchemyBin, stateArgs, payload.folder, env, payload.secretValues);
+			const stateRead = await execRedacted(payload.alchemyBin, stateArgs, payload.folder, env, secretValues);
 			if (stateRead.exitCode === 0 && stateRead.stdout.trim().length > 0) {
 				const parsed = extractJsonPayload(stateRead.stdout);
 				if (parsed !== undefined) {
@@ -323,30 +357,63 @@ async function main() {
 			errorText = redactText(rawErr.slice(0, 2000), needles);
 		}
 
-		const result = {
+		// Every field passes the needles, not only the free text: a stack name, an fqn or a resource type Alchemy
+		// echoes from configured config could hold a key's value.
+		writeResult(runDir, {
 			exitCode: run.exitCode,
 			signal: run.signal,
 			finishedAt: Date.now(),
-			stack,
+			stack: redactText(stack, needles),
 			summary: summarizeChanges(changes),
-			changes,
-			resources,
+			changes: changes.map((c) => ({
+				fqn: redactText(c.fqn, needles),
+				logicalId: redactText(c.logicalId, needles),
+				resourceType: redactText(c.resourceType, needles),
+				action: c.action,
+			})),
+			resources: resources.map((r) => ({
+				fqn: redactText(r.fqn, needles),
+				logicalId: redactText(r.logicalId, needles),
+				resourceType: redactText(r.resourceType, needles),
+			})),
 			outputs,
 			secretOutputs,
 			log: fullLog,
 			error: errorText,
-		};
-
-		const tmpResult = join(payload.runDir, "result.json.tmp");
-		const finalResult = join(payload.runDir, "result.json");
-		writeFileSync(tmpResult, JSON.stringify(result), { encoding: "utf8", mode: 0o600 });
-		renameSync(tmpResult, finalResult);
+		});
+		// The supervisor's own exit code says how the run went, for a person running it by hand; the runner reads
+		// \`result.json\`.
+		if (!succeeded) process.exitCode = 1;
+	} catch (error) {
+		// A failure of the supervisor itself (no temp folder, no run folder, an unusable payload): report it as the
+		// run's own failed result, redacted, so the runner finalizes instead of waiting for a process that is gone.
+		const message = error && typeof error.message === "string" ? error.message : String(error);
+		try {
+			writeResult(runDir, {
+				exitCode: 1,
+				signal: null,
+				finishedAt: Date.now(),
+				stack: redactText(typeof payload.stackHint === "string" ? payload.stackHint : "", needles),
+				summary: "",
+				changes: [],
+				resources: [],
+				outputs: "{}",
+				secretOutputs: [],
+				log: "",
+				error: redactText("Runner supervisor failed: " + message, needles),
+			});
+		} catch {}
+		process.exitCode = 1;
 	} finally {
-		try { rmSync(tempHome, { recursive: true, force: true }); } catch {}
+		if (tempHome !== undefined) {
+			try { rmSync(tempHome, { recursive: true, force: true }); } catch {}
+		}
 	}
 }
 
-void main();
+main().catch(() => {
+	process.exitCode = 1;
+});
 `;
 
 /** Formats a concise summary like `"+1 create, ~1 update"` or `"No changes"`. */
