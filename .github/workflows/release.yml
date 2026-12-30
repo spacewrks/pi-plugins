@@ -1,0 +1,29 @@
+name: Release
+on:
+  push:
+    tags: ["*@*"]
+permissions:
+  contents: read
+  id-token: write # npm trusted publishing
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "26"
+          registry-url: https://registry.npmjs.org
+      - name: The tag matches the plugin's versions
+        run: |
+          folder="packages/${GITHUB_REF_NAME%@*}"
+          version="${GITHUB_REF_NAME##*@}"
+          test "$(jq -r .version "$folder/package.json")" = "$version"
+          test "$(jq -r .version "$folder/plugin.json")" = "$version"
+          grep -qF "## [$version]" "$folder/CHANGELOG.md"
+          echo "FOLDER=$folder" >> "$GITHUB_ENV"
+      - run: npm ci --ignore-scripts
+      - run: npm run check
+      - run: npm test
+      - run: npm publish --ignore-scripts --workspace "$FOLDER"

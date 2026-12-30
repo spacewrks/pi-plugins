@@ -1,0 +1,23 @@
+{
+	"name": "spacewrks-pi-plugins",
+	"private": true,
+	"type": "module",
+	"license": "MIT",
+	"repository": "github:spacewrks/pi-plugins",
+	"workspaces": [
+		"packages/*"
+	],
+	"chord": {
+		"plugins": [
+			"packages/*"
+		]
+	},
+	"engines": {
+		"node": ">=26.15.1"
+	},
+	"scripts": {
+		"format": "npm run format --workspaces",
+		"check": "npm run check --workspaces",
+		"test": "npm test --workspaces"
+	}
+}

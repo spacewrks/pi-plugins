@@ -1,4 +1,4 @@
-// The connection (`pete.alchemy.connection`): the one Infisical project the master keys live in, one per Pi. Read (people
+// The connection (`spacewrks.alchemy.connection`): the one Infisical project the master keys live in, one per Pi. Read (people
 // and agents) sees whether it works and which keys are there, by name only; Edit (people) signs in, checks again and
 // writes a key. No member ever answers a key or the sign-in. Data only: every facet imports it.
 import { admin, arr, bool, method, obj, oneOf, str, viewer } from "@earendil-works/pi-roam/v1";

@@ -130,8 +130,8 @@ async function run(code: string): Promise<string> {
 	return h.results().at(-1)!.text;
 }
 
-const SEARCH = "tools.local__session_recall__tools__search";
-const READ = "tools.local__session_recall__tools__read";
+const SEARCH = "tools.spacewrks__session_recall__tools__search";
+const READ = "tools.spacewrks__session_recall__tools__read";
 const jsonOf = (text: string) => JSON.parse(text.slice(text.indexOf("{")));
 
 it("is on without anyone adding it, and gone where a place disables it", async () => {

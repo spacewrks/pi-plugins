@@ -1,6 +1,6 @@
 {
 	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
-	"name": "local.session-recall",
+	"name": "spacewrks.session-recall",
 	"version": "0.1.0",
 	"title": "Session recall",
 	"description": "Lets a session's agent search and read the transcripts of other sessions it may already reach, through code mode.",

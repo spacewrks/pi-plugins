@@ -4,4 +4,4 @@
 import { plugin } from "@earendil-works/pi-roam/v1";
 
 // The maker of the plugin's names.
-export const sessionRecallPlugin = plugin("local.session-recall");
+export const sessionRecallPlugin = plugin("spacewrks.session-recall");

@@ -1,5 +1,5 @@
 {
-	"name": "pete-alchemy",
+	"name": "@spacewrks/alchemy",
 	"version": "0.1.0",
 	"description": "Lets agents provision infrastructure with Alchemy, using master keys kept in one isolated Infisical project.",
 	"keywords": [
@@ -27,5 +27,17 @@
 		"check": "tsc -p . && biome check --error-on-warnings . && pi-roam plugin check .",
 		"test": "node --disable-warning=ExperimentalWarning --import @earendil-works/pi-roam/v1/testing/register --test --test-timeout=120000 \"test/server.test.ts\"",
 		"test:page": "node --disable-warning=ExperimentalWarning --import @earendil-works/pi-roam/v1/testing/register --test --test-timeout=120000 --test-force-exit test/page.test.ts"
-	}
+	},
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/spacewrks/pi-plugins.git",
+		"directory": "packages/alchemy"
+	},
+	"private": true,
+	"files": [
+		"*.ts",
+		"*.tsx",
+		"plugin.json",
+		"CHANGELOG.md"
+	]
 }

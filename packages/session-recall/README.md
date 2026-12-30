@@ -1,7 +1,7 @@
 # Session recall
 
 Lets a session's agent search and read the transcripts of other sessions it may already reach, through code mode.
-A proof of concept: see "Limits".
+**Experimental:** a Pi Roam update can stop search until this plugin is updated. See "Limits".
 
 ## On and off
 
@@ -11,9 +11,9 @@ Settings turns it off there and below (Disable here), which is worth doing for a
 ## The tools
 
 ```ts
-await tools.local__session_recall__tools__search({ query: 'deploy "api key" conf*' });
+await tools.spacewrks__session_recall__tools__search({ query: 'deploy "api key" conf*' });
 // { hits: [{ session, name, conversation, entry, role, at, snippet }], named, searched, more }
-await tools.local__session_recall__tools__read({ session, conversation, entry });
+await tools.spacewrks__session_recall__tools__read({ session, conversation, entry });
 // { name, entries: [{ entry, role, author, text }], older, newer, truncated }
 ```
 

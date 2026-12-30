@@ -4,4 +4,4 @@
 import { plugin } from "@earendil-works/pi-roam/v1";
 
 // The maker of the plugin's names.
-export const alchemyPlugin = plugin("pete.alchemy");
+export const alchemyPlugin = plugin("spacewrks.alchemy");

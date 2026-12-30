@@ -1,5 +1,5 @@
 {
-	"name": "local-session-recall",
+	"name": "@spacewrks/session-recall",
 	"version": "0.1.0",
 	"description": "Lets a session's agent search and read the transcripts of other sessions it may already reach, through code mode.",
 	"keywords": [
@@ -27,5 +27,19 @@
 		"format": "biome check --write .",
 		"check": "tsc -p . && biome check --error-on-warnings . && pi-roam plugin check .",
 		"test": "node --disable-warning=ExperimentalWarning --import @earendil-works/pi-roam/v1/testing/register --test --test-timeout=120000 \"test/*.test.ts\""
-	}
+	},
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/spacewrks/pi-plugins.git",
+		"directory": "packages/session-recall"
+	},
+	"publishConfig": {
+		"access": "public"
+	},
+	"files": [
+		"*.ts",
+		"*.tsx",
+		"plugin.json",
+		"CHANGELOG.md"
+	]
 }

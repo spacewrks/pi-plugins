@@ -1,4 +1,4 @@
-// The session recall kind (`local.session-recall.tools`): whether agents get `search` and `read`, one switch each.
+// The session recall kind (`spacewrks.session-recall.tools`): whether agents get `search` and `read`, one switch each.
 // Seeded at Global with both on, as Pi's own agent tools are: every session has them unless a place disables them.
 
 import { toolSwitches } from "@earendil-works/pi-roam/v1/harness";
