@@ -12,6 +12,9 @@ const ENVIRONMENT = "prod";
 export const MASTER_PATH = "/";
 export const SERVICES_PATH = "/services";
 
+/** The folder under `/` that holds app service keys. */
+const SERVICES_FOLDER = "services";
+
 const TIMEOUT_MS = 20_000;
 
 /** A machine identity's Universal Auth sign-in. */
@@ -20,6 +23,10 @@ export type Identity = { readonly clientId: string; readonly clientSecret: strin
 /** Why Infisical couldn't be used: the sign-in refused, no access to the project, or anything else. */
 export type InfisicalReason = "badSignIn" | "noAccess" | "unreachable";
 
+/**
+ * Why Infisical could not be used. Its message names a call and a status and nothing else: a response body may repeat a
+ * secret, and so may a request's (the sign-in's carries the client secret), so neither is ever put in an error.
+ */
 export class InfisicalError extends Error {
 	readonly reason: InfisicalReason;
 
@@ -84,16 +91,22 @@ export async function openProject(identity: Identity, slug: string, fetcher: typ
 		return new Map(secrets.map((secret) => [field(secret, "secretKey"), field(secret, "secretValue")] as const));
 	};
 
+	/** Whether this project's `/services` folder is known to exist, so a second write does not make it again. */
+	let servicesFolderReady = false;
+
 	const ensureServicesFolder = async () => {
+		if (servicesFolderReady) return;
 		const response = await call("POST", "/api/v2/folders", token, {
 			projectId: project,
 			environment: ENVIRONMENT,
-			name: "services",
+			name: SERVICES_FOLDER,
 			path: MASTER_PATH,
 		});
-		// 200/201 created; 400/409 already exists.
-		if (response.ok || response.status === 400 || response.status === 409) return;
-		await json(response, "creating /services folder");
+		// 200/201 created it; 400/409 say it is already there.
+		if (!response.ok && response.status !== 400 && response.status !== 409) {
+			await json(response, "creating the /services folder");
+		}
+		servicesFolderReady = true;
 	};
 
 	const writeAt = async (secretPath: string, name: string, value: string, missingIsEmpty: boolean) => {
@@ -109,6 +122,8 @@ export async function openProject(identity: Identity, slug: string, fetcher: typ
 		write: (name, value) => writeAt(MASTER_PATH, name, value, false),
 		readServices: () => readAt(SERVICES_PATH, true),
 		writeService: async (name, value) => {
+			// The folder first (a write into a missing folder is refused), then the secret: posted when new, patched when
+			// it is there.
 			await ensureServicesFolder();
 			await writeAt(SERVICES_PATH, name, value, true);
 		},
