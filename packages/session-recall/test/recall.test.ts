@@ -14,7 +14,7 @@ import {
 	type ThingId,
 	until,
 } from "@earendil-works/pi-roam/v1";
-import { makeWorkspace, Things } from "@earendil-works/pi-roam/v1/server";
+import { makeThing, makeWorkspace, Things } from "@earendil-works/pi-roam/v1/server";
 import { SessionControl, SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import {
 	callAnswer,
@@ -110,8 +110,23 @@ async function eventually<T>(probe: () => Promise<T>, done: (value: T) => boolea
 	while (!done(await probe())) await delay(20);
 }
 
-/** Waits until the agent holds the session recall the plugin made at Global; answers its id. */
-async function recall(): Promise<ThingId> {
+/** Adds session recall at Global as a person does, and waits until the agent holds it; answers its id. */
+async function turnOn(): Promise<ThingId> {
+	await t.host.root(
+		async (ctx) =>
+			makeThing(
+				await ctx.get(Things, {}),
+				RecallToolsKind,
+				{
+					workspace: things.pi,
+					name: "Session recall",
+					input: { disabled: [] },
+					by: { kind: "person", person: me.person },
+				},
+				ctx,
+			),
+		context,
+	);
 	const held = (await until(
 		await h.host.registry(HeldThings, context),
 		(holding) => holding?.things.get(RecallToolsKind.name)?.at(-1)?.granted.has("use") === true,
@@ -134,8 +149,9 @@ const SEARCH = "tools.spacewrks__session_recall__tools__search";
 const READ = "tools.spacewrks__session_recall__tools__read";
 const jsonOf = (text: string) => JSON.parse(text.slice(text.indexOf("{")));
 
-it("is on without anyone adding it, and gone where a place disables it", async () => {
-	const thing = await recall();
+it("is off until a person adds it, and gone where a place disables it", async () => {
+	assert.match(await run(`return await ${SEARCH}({ query: "walrus" })`), /does not exist|undefined|not a function/);
+	const thing = await turnOn();
 	assert.equal(jsonOf(await run(`return await ${SEARCH}({ query: "walrus" })`)).hits.length, 2);
 	await things.setSwitch({ workspace: h.workspace, item: { kind: "thing", thing }, shown: false }, context);
 	await until(
@@ -147,7 +163,7 @@ it("is on without anyone adding it, and gone where a place disables it", async (
 });
 
 it("finds a message in another session and reads around it, tool output only when asked", async () => {
-	await recall();
+	await turnOn();
 	const found = jsonOf(await run(`return await ${SEARCH}({ query: "walrus fixed" })`));
 	assert.deepEqual([found.hits.length, found.hits[0].session, found.hits[0].name], [1, other, "Deploy notes"]);
 	assert.equal(found.hits[0].role, "assistant");
@@ -168,7 +184,7 @@ it("finds a message in another session and reads around it, tool output only whe
 });
 
 it("pages without repeating or skipping an entry", async () => {
-	await recall();
+	await turnOn();
 	const read = async (args: object) => jsonOf(await run(`return await ${READ}(${JSON.stringify(args)})`));
 	const whole = await read({ session: other, limit: 50, tools: true });
 	const seen: number[] = [];
@@ -185,7 +201,7 @@ it("pages without repeating or skipping an entry", async () => {
 });
 
 it("reaches neither a Private session nor an archived one, and says nothing about them", async () => {
-	await recall();
+	await turnOn();
 	const query = `return await ${SEARCH}({ query: "walrus" })`;
 	const read = `return await ${READ}({ session: "${other}" })`;
 	await things.setPrivate({ workspace: other, private: true }, context);
@@ -200,7 +216,7 @@ it("reaches neither a Private session nor an archived one, and says nothing abou
 });
 
 it("reads a Private session its agents have a role in, until the role is taken back", async () => {
-	await recall();
+	await turnOn();
 	const by = { kind: "person", person: me.person } as const;
 	await things.setPrivate({ workspace: other, private: true }, context);
 	const party = { kind: "agent", session: h.session } as const;

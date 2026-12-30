@@ -3,10 +3,14 @@
 Lets a session's agent search and read the transcripts of other sessions it may already reach, through code mode.
 **Experimental:** a Pi Roam update can stop search until this plugin is updated. See "Limits".
 
-## On and off
+## Turn it on
 
-On for every session: the plugin makes one **Session recall** at Global. Its Settings has a switch per tool. A place's
-Settings turns it off there and below (Disable here), which is worth doing for a session you share.
+Off until you add it: installing the plugin gives no agent anything. In the Settings of Global (every session) or of one
+place (the sessions there), add **Session recall** with "New here". Its Settings has a switch per tool, and a place
+below turns it off there with Disable here, which is worth doing for a session you share.
+
+Updating from 0.1.0, which was on for every session: it stays on. Turn its switches off in Global's Settings if you
+don't want that.
 
 ## The tools
 

@@ -4,7 +4,7 @@ One repository, one npm package per plugin: install only the ones you want.
 
 | Plugin | What it does | Install |
 |---|---|---|
-| [Session recall](packages/session-recall) (experimental) | Lets a session's agent search and read your other sessions | `pi-roam plugin install npm:@spacewrks/session-recall` |
+| [Session recall](packages/session-recall) (experimental) | Lets a session's agent search and read your other sessions, once you add it in Settings | `pi-roam plugin install npm:@spacewrks/session-recall` |
 | [Interrupt](packages/interrupt) | Has Pi read your message now, while its script or command goes on in the background | Not on npm yet |
 | [Alchemy](packages/alchemy) (in development) | Will let agents provision infrastructure with Alchemy | Not on npm yet |
 
