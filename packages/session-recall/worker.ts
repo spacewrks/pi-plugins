@@ -29,9 +29,8 @@ import { readTranscript } from "./transcript.ts";
 const SEARCH = agentTool(RecallToolsKind.name, "search");
 const READ = agentTool(RecallToolsKind.name, "read");
 
-/** The namespace's one line in every request. */
-const DESCRIPTION =
-	"Session recall: search and read the transcripts of other sessions, for what was said, tried or decided before.";
+/** The namespace's one line in every request: what it is useful for, short, since code mode cuts long ones. */
+const DESCRIPTION = "Search other sessions for what was said, tried or decided before.";
 
 /** On demand (`api`), under code mode's 400 characters. */
 const INSTRUCTIONS =
