@@ -113,7 +113,7 @@ async function resolveConnectionWith<T extends "read" | "run">(
 const SERVICES_DESCRIPTION = [
 	"Lists the Alchemy connection's status and the NAMES (never values) of the master keys, the app keys under /services, and the starter project:",
 	"",
-	"package.json: alchemy@2.0.0-beta.88, @alchemy.run/cloudflare@2.0.0-beta.88, @alchemy.run/boat@2.0.0-beta.88, effect@4.2.0, @effect/platform-node@4.2.0; `/home/pete/.bun/bin/bun install` (or `npm install`) — a run uses the folder's own node_modules/.bin/alchemy.",
+	"package.json: alchemy@2.0.0-beta.88, @alchemy.run/cloudflare@2.0.0-beta.88, @alchemy.run/boat@2.0.0-beta.88, effect@4.2.0, @effect/platform-node@4.2.0; `~/.bun/bin/bun install` (or `npm install`) — a run uses the folder's own node_modules/.bin/alchemy.",
 	"",
 	"worker.ts — one Worker per file, importing only @alchemy.run/cloudflare and effect/*, never `alchemy` or Cloudflare.providers()/Cloudflare.state():",
 	"```ts",

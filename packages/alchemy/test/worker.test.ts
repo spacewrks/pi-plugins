@@ -107,7 +107,7 @@ describe("what a fresh agent is told", () => {
 			"@alchemy.run/boat@2.0.0-beta.88",
 			"effect@4.2.0",
 			"@effect/platform-node@4.2.0",
-			"/home/pete/.bun/bin/bun install",
+			"~/.bun/bin/bun install",
 			"npm install",
 		])
 			assert.ok(text.includes(needed), `api() says ${needed}`);
