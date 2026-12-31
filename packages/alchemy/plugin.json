@@ -1,7 +1,7 @@
 {
 	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
 	"name": "spacewrks.alchemy",
-	"version": "0.2.0",
+	"version": "0.2.1",
 	"title": "Alchemy",
 	"description": "Lets agents provision infrastructure with Alchemy, using master keys kept in one isolated Infisical project.",
 	"requires": ["pi.secrets", "pi.harness"],

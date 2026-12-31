@@ -1,3 +1,11 @@
+## [0.2.1]
+
+### Changed
+
+- Redesigned the Alchemy Settings page: plain-English overview, compact Infisical status row, cloud keys grouped by
+  provider with one-click presets for 20 providers (plus custom keys), modal forms for adding/updating keys and app
+  secrets, and scannable deployed stacks and run history rows.
+
 ## [0.2.0]
 
 ### Added
