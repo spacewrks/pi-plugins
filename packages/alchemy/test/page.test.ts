@@ -1,5 +1,5 @@
-// The whole plugin on a real Pi with its own vault, in a browser: an owner signs in from Settings, saves a master key and
-// a service key, deploys a stand-in stack, protects it and unprotects it, and reads its run's cleaned log — and no secret
+// The whole plugin on a real Pi with its own vault, in a browser: an owner signs in from Settings, adds a provider
+// by its preset and one by its key's own name, saves an app secret, deploys a stand-in stack, protects it and unprotects it, and reads its run's cleaned log — and no secret
 // is anywhere on the page or in what the page keeps. Infisical is faked (the global fetch) and so is Alchemy's CLI (a
 // stand-in executable in a folder of its own); the server runs in this process. Runs only with `CHROMIUM_BIN`;
 // `ALCHEMY_SHOTS` names a folder for screenshots.
@@ -17,7 +17,15 @@ import {
 	withTicks,
 } from "@earendil-works/pi-roam/v1";
 import { OneThing, Things } from "@earendil-works/pi-roam/v1/server";
-import { type Browser, DESKTOP, type OpenedPage, openPage, owner, within } from "@earendil-works/pi-roam/v1/testing";
+import {
+	type Browser,
+	DESKTOP,
+	type OpenedPage,
+	openPage,
+	owner,
+	PHONE,
+	within,
+} from "@earendil-works/pi-roam/v1/testing";
 import { ConnectionKind, type RunResult } from "../contract.ts";
 import { FakeInfisical } from "./fake-infisical.ts";
 
@@ -25,6 +33,7 @@ const ROOT = fileURLToPath(new URL("../", import.meta.url));
 const OPTIONS = { timeout: 90_000, skip: process.env.CHROMIUM_BIN === undefined ? "no CHROMIUM_BIN" : false };
 const STACK = "Landing";
 const STAGE = "dev";
+const KEY_FORM = "form:has([data-alchemy-save-key])";
 
 it("connects and saves a master key from Settings", OPTIONS, async () => {
 	await withPage(
@@ -34,14 +43,93 @@ it("connects and saves a master key from Settings", OPTIONS, async () => {
 			await shot(page, "1-unconnected");
 			await connect(page, infisical);
 			await browser.wait(`document.querySelector("[data-alchemy-key=BOAT_API_KEY]") !== null`);
-			const form = `form:has([data-alchemy-save-key]) input`;
-			await browser.type(`${form}:not([type=password])`, "cloudflare_api_token");
-			await browser.type(`${form}[type=password]`, "the-cloudflare-token");
-			await browser.click("[data-alchemy-save-key]");
-			await browser.wait(`document.querySelector("[data-alchemy-key=CLOUDFLARE_API_TOKEN]") !== null`);
+			assert.equal(await missingKeys(page, "boat"), "0", "Boat has what it needs");
+			const offered = `document.querySelectorAll("[data-alchemy-add-provider]").length`;
+			assert.ok((await browser.evaluate<number>(offered)) >= 10, "the page itself names ten more providers");
 			await shot(page, "2-connected");
+
+			// A preset names the keys itself; one of two saved reads as incomplete, and says which one is missing.
+			await browser.click("[data-alchemy-add-provider=cloudflare]");
+			await browser.wait(`document.querySelector("form:has([data-alchemy-save-key])") !== null`);
+			await shot(page, "3-add-provider");
+			await saveProviderKey(page, "CLOUDFLARE_API_TOKEN", "the-cloudflare-token");
 			assert.equal(infisical.keys.get("CLOUDFLARE_API_TOKEN"), "the-cloudflare-token");
-			await assertNothingLeaked(page, [infisical.clientSecret, "the-cloudflare-token", "the-boat-key"]);
+			assert.equal(await missingKeys(page, "cloudflare"), "1");
+			assert.match(await browser.text("[data-alchemy-provider=cloudflare]"), /CLOUDFLARE_ACCOUNT_ID/);
+			await shot(page, "4-provider-incomplete");
+			// A refused save keeps the sheet open and says why; the same value then saves.
+			await browser.click("[data-alchemy-provider=cloudflare]");
+			await browser.wait(`document.querySelector("${KEY_FORM}") !== null`);
+			infisical.writeStatus = 500;
+			await browser.type(`${KEY_FORM} input[name=CLOUDFLARE_ACCOUNT_ID]`, "the-account-id");
+			await browser.click("[data-alchemy-save-key]");
+			await browser.wait(`document.querySelector("${KEY_FORM} [data-error-line]") !== null`);
+			assert.equal(infisical.keys.has("CLOUDFLARE_ACCOUNT_ID"), false);
+			infisical.writeStatus = 200;
+			await browser.escape();
+			await sheetClosed(page);
+			await browser.click("[data-alchemy-provider=cloudflare]");
+			await saveProviderKey(page, "CLOUDFLARE_ACCOUNT_ID", "the-account-id");
+			assert.equal(await missingKeys(page, "cloudflare"), "0");
+			assert.equal(
+				infisical.keys.get("CLOUDFLARE_API_TOKEN"),
+				"the-cloudflare-token",
+				"an empty field changes nothing",
+			);
+
+			// A provider the page doesn't name: its key by its own name, in any case.
+			await browser.click("[data-alchemy-add-key]");
+			await browser.wait(`document.querySelector("form:has([data-alchemy-save-key])") !== null`);
+			await browser.type(`${KEY_FORM} input[name=name]`, "tailscale_api_key");
+			await browser.type(`${KEY_FORM} input[name=value]`, "the-tailscale-key");
+			await browser.click("[data-alchemy-save-key]");
+			await browser.wait(`document.querySelector("[data-alchemy-key=TAILSCALE_API_KEY]") !== null`);
+			await sheetClosed(page);
+			assert.equal(infisical.keys.get("TAILSCALE_API_KEY"), "the-tailscale-key");
+			await shot(page, "5-providers");
+			await assertNothingLeaked(page, [
+				infisical.clientSecret,
+				"the-cloudflare-token",
+				"the-account-id",
+				"the-tailscale-key",
+				"the-boat-key",
+			]);
+		},
+	);
+});
+
+it("checks the connection from its sheet, on a phone too", OPTIONS, async () => {
+	await withPage(
+		(infisical) => infisical.keys.set("BOAT_API_KEY", "the-boat-key"),
+		async (page, infisical) => {
+			const { browser } = await openSettings(page);
+			await connect(page, infisical);
+			infisical.keys.set("NEON_API_KEY", "the-neon-key");
+			await browser.click("[data-alchemy-connection]");
+			await browser.wait(`document.querySelector("[data-alchemy-check]") !== null`);
+			await browser.click("[data-alchemy-check]");
+			await browser.wait(`document.querySelector("[data-alchemy-key=NEON_API_KEY]") !== null`);
+			await shot(page, "6-connection");
+			// A sign-in Infisical no longer takes: the page says so, and still lists what it knew.
+			infisical.signInStatus = 401;
+			await browser.click("[data-alchemy-check]");
+			await browser.wait(`document.querySelector("[data-alchemy-status=failed]") !== null`);
+			await browser.escape();
+			await sheetClosed(page);
+			assert.match(await browser.text("[data-alchemy-status]"), /Infisical refused the client ID/);
+			await shot(page, "11-failed");
+			infisical.signInStatus = undefined;
+			await browser.click("[data-alchemy-connection]");
+			await browser.wait(`document.querySelector("[data-alchemy-check]") !== null`);
+			await browser.click("[data-alchemy-check]");
+			await browser.wait(`document.querySelector("[data-alchemy-status=connected]") !== null`);
+			await browser.escape();
+			await sheetClosed(page);
+			await browser.size(PHONE);
+			await shot(page, "10-phone");
+			const overflow = `document.documentElement.scrollWidth - document.documentElement.clientWidth`;
+			assert.equal(await browser.evaluate<number>(overflow), 0, "nothing runs out of a phone's width");
+			await assertNothingLeaked(page, [infisical.clientSecret, "the-boat-key", "the-neon-key"]);
 		},
 	);
 });
@@ -54,7 +142,7 @@ it("saves a service key for apps from Settings", OPTIONS, async () => {
 			await connect(page, infisical);
 			await saveServiceKey(page, "openai_api_key", "the-openai-key");
 			assert.equal(infisical.serviceKeys.get("OPENAI_API_KEY"), "the-openai-key");
-			await shot(page, "3-service-key");
+			await shot(page, "7-app-secret");
 			await assertNothingLeaked(page, [infisical.clientSecret, "the-openai-key"]);
 		},
 	);
@@ -79,12 +167,16 @@ it("deploys a stand-in stack, protects it and shows its run's cleaned log", OPTI
 				await browser.wait(`document.querySelector('${stack}') !== null`);
 				assert.equal(await protectedMark(page, stack), "false");
 				assert.match(await browser.text(stack), /<redacted>/, "the secret output reads as redacted");
-				await shot(page, "4-stack");
+				await scrollTo(page, "[data-alchemy-stacks]");
+				await shot(page, "8-stack");
 
 				const toggle = `[data-alchemy-toggle-protect="${STACK}:${STAGE}"]`;
 				await browser.click(toggle);
 				await browser.wait(`document.querySelector('${stack}[data-alchemy-protected="true"]') !== null`);
 				assert.equal(await protectedMark(page, stack), "true");
+				await browser.colorScheme("dark");
+				await shot(page, "12-protected-dark");
+				await browser.colorScheme("light");
 				await browser.click(toggle);
 				await browser.wait(`document.querySelector('${stack}[data-alchemy-protected="false"]') !== null`);
 				assert.equal(await protectedMark(page, stack), "false");
@@ -107,7 +199,8 @@ it("deploys a stand-in stack, protects it and shows its run's cleaned log", OPTI
 				const log = await browser.text(shown);
 				assert.match(log, /using \[REDACTED\] and \[REDACTED\] in dev/, "both keys it was handed read as redacted");
 				assert.match(log, /Landing\/Worker/, "the log says what it did");
-				await shot(page, "5-run-log");
+				await scrollTo(page, shown);
+				await shot(page, "9-run-log");
 
 				await assertNothingLeaked(page, [infisical.clientSecret, "the-boat-key", "the-openai-key"]);
 			},
@@ -171,10 +264,43 @@ async function connect(page: OpenedPage, infisical: FakeInfisical): Promise<void
 async function saveServiceKey(page: OpenedPage, name: string, value: string): Promise<void> {
 	const { browser } = page;
 	const form = `form:has([data-alchemy-save-service-key]) input`;
+	await browser.click("[data-alchemy-add-service-key]");
+	await browser.wait(`document.querySelector("${form}") !== null`);
 	await browser.type(`${form}:not([type=password])`, name);
 	await browser.type(`${form}[type=password]`, value);
 	await browser.click("[data-alchemy-save-service-key]");
 	await browser.wait(`document.querySelector("[data-alchemy-service-key=${name.trim().toUpperCase()}]") !== null`);
+	await sheetClosed(page);
+}
+
+/** Types `value` in the open provider sheet's field for `name`, saves it and waits for its name to show. */
+async function saveProviderKey(page: OpenedPage, name: string, value: string): Promise<void> {
+	const { browser } = page;
+	const field = `${KEY_FORM} input[name=${name}]`;
+	await browser.wait(`document.querySelector("${field}") !== null`);
+	await browser.type(field, value);
+	await browser.click("[data-alchemy-save-key]");
+	await browser.wait(`document.querySelector("[data-alchemy-key=${name}]") !== null`);
+	await sheetClosed(page);
+}
+
+/** Waits until no key form is open: a save's sheet closes itself. */
+function sheetClosed(page: OpenedPage): Promise<void> {
+	return page.browser.wait(`document.querySelector("[data-things-row-sheet]") === null`);
+}
+
+/** How many keys the provider's row says are missing. */
+function missingKeys(page: OpenedPage, provider: string): Promise<string> {
+	return page.browser.evaluate<string>(
+		`document.querySelector("[data-alchemy-provider=${provider}]").dataset.alchemyMissing`,
+	);
+}
+
+/** Scrolls what `selector` matches to the middle of the page. */
+async function scrollTo(page: OpenedPage, selector: string): Promise<void> {
+	await page.browser.evaluate<null>(
+		`(document.querySelector(${JSON.stringify(selector)}).scrollIntoView({ block: "center" }), null)`,
+	);
 }
 
 /** Runs `deploy` in `folder` as the page's person: through the server, as a person's or an agent's call does. */
@@ -266,5 +392,8 @@ say({
 /** A screenshot named `name`, where one was asked for. */
 async function shot({ browser }: OpenedPage, name: string): Promise<void> {
 	const folder = process.env.ALCHEMY_SHOTS;
-	if (folder !== undefined) await browser.screenshot(join(folder, `${name}.png`));
+	if (folder === undefined) return;
+	// A theme or a hover fades in: the picture is of where it ends.
+	await browser.wait(`document.getAnimations().every((animation) => animation.playState !== "running")`);
+	await browser.screenshot(join(folder, `${name}.png`));
 }
